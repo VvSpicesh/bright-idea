@@ -184,7 +184,7 @@ h1 { margin: 0; color: #1f6f5b; font-size: clamp(2.5rem, 12vw, 4.8rem); line-hei
 .palace-rule-card header span { display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid rgba(255,255,255,.6); border-radius: 50%; font-size: .75rem; }
 .palace-rule-card h4 { margin: 0; }
 .palace-rule-card dl { margin: 0; }
-.palace-rule-card dl div { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: 8px; padding: 7px 10px; border-top: 1px solid #e1d5c2; }
+.palace-rule-card dl > div { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: 8px; padding: 7px 10px; border-top: 1px solid #e1d5c2; }
 .palace-rule-card dt { color: #806f5c; font-size: .74rem; }
 .palace-rule-card dd { margin: 0; color: #36574e; font-size: .8rem; line-height: 1.5; }
 .six-verse-grid, .day-hour-groups { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: start; }
@@ -201,10 +201,14 @@ h1 { margin: 0; color: #1f6f5b; font-size: clamp(2.5rem, 12vw, 4.8rem); line-hei
 .six-verse-text { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .six-verse-content h4 { margin: 10px 0 4px; color: #806f5c; font-size: .78rem; }
 .six-verse-content p { margin: 0; }
-.topic-meaning-grid, .day-hour-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.topic-meaning-grid article, .day-hour-pair { padding: 8px; border: 1px solid #e1d5c2; border-radius: 5px; background: rgba(255,255,255,.28); }
+.topic-meaning-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.day-hour-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.topic-meaning-grid article { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.day-hour-pair { padding: 8px; border: 1px solid #e1d5c2; border-radius: 5px; background: rgba(255,255,255,.28); }
 .topic-meaning-grid strong, .pair-type { font-size: .75rem; }
-.topic-meaning-grid p { margin-top: 4px; font-size: .76rem; }
+.topic-meaning-grid strong { display: block; }
+.topic-meaning-grid p { margin: 0; font-size: .76rem; line-height: 1.45; }
+.topic-meaning-grid article + article { margin-top: 2px; }
 .day-hour-group > summary { grid-template-columns: 1fr auto; font-weight: 700; }
 .day-hour-pairs { padding: 0 10px 10px; }
 .day-hour-pair header { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
@@ -273,17 +277,17 @@ h2 { margin: 0 0 8px; font-size: 1.35rem; }
   .global-record-notice { color: #ffd0c7; background: #482c29; }
   .record-tools label, .review-form label { color: #b4c5bc; }
   .record-tools input, .record-tools select, .review-form select, .review-form textarea { border-color: #53685f; color: #edf3eb; background: #20342f; }
-  .empty-state, .record-card, .record-metadata div, .snapshot-section, .rule-example, .method-rule-grid article, .relation-rule-list article, .palace-rule-card, .six-verse-card, .day-hour-group, .topic-meaning-grid article, .day-hour-pair, .snapshot-passes article, .shichen-grid span { border-color: #455b51; background: rgba(24, 42, 39, .5); }
+  .empty-state, .record-card, .record-metadata div, .snapshot-section, .rule-example, .method-rule-grid article, .relation-rule-list article, .palace-rule-card, .six-verse-card, .day-hour-group, .day-hour-pair, .snapshot-passes article, .shichen-grid span { border-color: #455b51; background: rgba(24, 42, 39, .5); }
   .record-card:hover, .record-card:focus-visible { background: #30463e; }
   .record-card-main { color: #edf3eb; }
   .snapshot-section p, .snapshot-section li, .snapshot-passes span, .rules-section p, .rules-section li, .palace-rule-card dd, .shichen-grid span { color: #b4c5bc; }
   .rules-toc-toggle, .rules-toc-list button { color: #b4c5bc; border-color: #455b51; }
   .rules-toc-list button:hover, .rules-toc-list button:focus-visible, .rules-toc-list button.is-active { background: rgba(72,44,41,.5); }
-  .palace-rule-card dl div, .six-verse-content, .topic-meaning-grid article { border-color: #455b51; }
+  .palace-rule-card dl > div, .six-verse-content { border-color: #455b51; }
 }
 @media (prefers-reduced-motion: reduce) { .active-marker-position { transition: none; } .active-marker, .active-marker-trail { animation: none; } }
 @media (min-width: 720px) {
-  .rules-layout { display: grid; grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .rules-layout { display: grid; grid-template-columns: minmax(140px, 164px) minmax(0, 1fr); gap: 12px; align-items: start; }
   .rules-desktop-toc { position: sticky; top: 76px; align-self: start; }
   .rules-desktop-toc .rules-toc-list { display: grid; margin-top: 0; }
   .rules-desktop-toc .rules-toc-toggle { display: none; }
@@ -322,6 +326,8 @@ h2 { margin: 0 0 8px; font-size: 1.35rem; }
   .revealed-result .ai-export-actions button { min-width: 0; padding-inline: 5px; }
 }
 @media (max-width: 719px) {
+  .rules-toc-groups { display: none; }
+  .rules-toc.is-open .rules-toc-groups { display: grid; }
   .record-tools, .record-metadata, .palace-rule-grid, .method-rule-grid, .relation-rule-list, .rule-example-grid, .six-verse-grid, .six-verse-text, .topic-meaning-grid, .day-hour-pairs { grid-template-columns: 1fr; }
   .snapshot-passes { grid-template-columns: 1fr; }
   .shichen-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
