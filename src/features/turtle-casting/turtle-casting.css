@@ -135,21 +135,23 @@
 .turtle-result {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  grid-template-rows: minmax(0, auto);
   align-items: start;
   gap: 12px;
   min-block-size: 0;
-  max-block-size: calc(100dvh - var(--bottom-nav-height, 69px) - 64px);
   min-inline-size: 0;
-  overflow: hidden;
 }
 .turtle-result-chart { min-width: 0; overflow-wrap: anywhere; }
 .turtle-result-chart h2 { margin: 0 0 6px; }
 .turtle-result-chart p { margin: 4px 0; }
 .turtle-result > .turtle-reading, .turtle-reading-loading { min-block-size: 0; min-inline-size: 0; }
 .turtle-reading-loading { margin: 0; }
-.turtle-reading { display: grid; grid-template-rows: auto minmax(0, auto); max-block-size: 100%; }
+.turtle-reading {
+  display: flex;
+  flex-direction: column;
+  max-block-size: var(--turtle-reading-limit, calc(100dvh - var(--bottom-nav-height, 69px) - 64px));
+}
 .turtle-reading-toolbar {
+  flex: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -160,6 +162,7 @@
 .turtle-reading-toolbar h3, .turtle-reading-toolbar p { margin: 0; overflow-wrap: anywhere; }
 .turtle-reading-copy { justify-self: end; min-height: 36px; padding: 4px 6px; font-size: .78rem; white-space: nowrap; }
 .turtle-reading-body {
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
@@ -169,6 +172,7 @@
   scrollbar-gutter: stable;
   line-height: 1.45;
   padding-inline-end: 4px;
+  padding-block-end: 6px;
 }
 .turtle-reading-body p { margin-block: 4px; }
 .turtle-reading-body h3 { margin-block: 10px 4px; }
@@ -227,7 +231,10 @@
 .turtle-form .turtle-manual-lines { gap: 1px; }
 .turtle-form .turtle-manual-row { padding-block: 1px; }
 .turtle-form .turtle-pick { min-height: clamp(28px, 4.5dvh, 34px); }
-.turtle-host .turtle-result { max-block-size: 100%; }
+@supports (height: 1cqh) {
+  .is-turtle .turtle-host:has(.turtle-result) { container-type: size; }
+  .is-turtle .turtle-host .turtle-result { --turtle-reading-limit: 100cqh; }
+}
 .turtle-result > .result-panel { min-width: 0; min-height: 0; padding: 8px; border-radius: 8px; }
 @media (max-width: 560px) {
   .turtle-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
@@ -325,3 +332,8 @@
 }
 .turtle-motion-row .turtle-motion input { margin-inline: 0 2px; }
 .turtle-motion-row .turtle-skip { min-height: 26px; padding: 2px 3px; font-size: .65rem; white-space: nowrap; }
+
+.turtle-reading a { color: #155b49; text-decoration: underline; text-underline-offset: 2px; }
+@media (prefers-color-scheme: dark) {
+  .turtle-reading a { color: #b7edce; }
+}

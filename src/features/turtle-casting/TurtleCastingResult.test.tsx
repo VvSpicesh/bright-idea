@@ -131,6 +131,8 @@ it('六个动爻默认展开，卦图和复制按钮在独立正文滚动区外'
   expect(body.querySelectorAll('details[open]')).toHaveLength(10)
   fireEvent.click(summaries[0])
   expect(summaries[0].closest('details')).not.toHaveAttribute('open')
+  const lastSource = within(body).getAllByRole('link', { name: '查阅《周易》原典' }).at(-1)
+  expect(lastSource).toHaveAttribute('href', 'https://ctext.org/book-of-changes/kun')
   fireEvent.scroll(body, { target: { scrollTop: 300 } })
   expect(screen.getByRole('table')).toBe(table)
   expect(screen.getByRole('button', { name: '复制解读提示词' })).toBe(button)
