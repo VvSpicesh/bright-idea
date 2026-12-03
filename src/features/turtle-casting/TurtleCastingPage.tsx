@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type AnimationEventHandler, type FormEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { formatDateTimeLocal } from '../divination/methods'
-import { castHexagram, castRapidHexagram, coinMappings, coinsToLine, defaultCoinMapping, fullHexagramName, lineTraits, parseLineBatch, positions, rapidFaceIsYang, shakeCoins, shakeSixCoins, type CoinFace, type CoinToss, type LineValue, type TurtleCastingRecord } from './casting'
+import { castHexagram, castRapidHexagram, coinMappings, coinsToLine, defaultCoinMapping, fullHexagramName, lineTraits, parseLineBatch, positions, rapidFaceIsYang, shakeCoins, shakeSixCoins, type CoinFace, type CoinToss, type LineValue, type TurtleCastingRecord, type TurtleCastingHistoryEntry } from './casting'
 import { TurtleCastingResult } from './TurtleCastingResult'
 import { YaoLine } from './YaoDiagram'
 import './turtle-casting.css'
@@ -21,7 +21,9 @@ type CastingMode = 'auto' | 'rapid' | 'mixed' | 'rapid-manual'
 const lineValues = [6, 7, 8, 9] as const
 const castingModes: readonly CastingMode[] = ['auto', 'rapid', 'mixed', 'rapid-manual']
 
-export function TurtleCastingPage({ onGuide }: { onGuide: () => void }) {
+type SaveCastingRecord = (record: TurtleCastingHistoryEntry) => void
+
+export function TurtleCastingPage({ onGuide, onSave }: { onGuide: () => void; onSave?: SaveCastingRecord }) {
   const [entry, setEntry] = useState<'auto' | 'manual'>('auto')
   const [method, setMethod] = useState<'three' | 'six'>('three')
   const mode = method === 'six' ? (entry === 'auto' ? 'rapid' : 'rapid-manual') : entry === 'auto' ? 'auto' : 'mixed'
@@ -40,10 +42,10 @@ export function TurtleCastingPage({ onGuide }: { onGuide: () => void }) {
     </fieldset>
   )
 
-  return castingModes.map((session) => <CastingSession key={session} mode={session} visible={session === mode} onGuide={onGuide} controls={controls} methodControl={methodControl} entry={entry} />)
+  return castingModes.map((session) => <CastingSession key={session} mode={session} visible={session === mode} onGuide={onGuide} onSave={onSave} controls={controls} methodControl={methodControl} entry={entry} />)
 }
 
-function CastingSession({ mode, visible, onGuide, controls, methodControl, entry }: { mode: CastingMode; visible: boolean; onGuide: () => void; controls: ReactNode; methodControl: ReactNode; entry: 'auto' | 'manual' }) {
+function CastingSession({ mode, visible, onGuide, onSave, controls, methodControl, entry }: { mode: CastingMode; visible: boolean; onGuide: () => void; onSave?: SaveCastingRecord; controls: ReactNode; methodControl: ReactNode; entry: 'auto' | 'manual' }) {
   const manual = mode === 'mixed'
   const manualRapid = mode === 'rapid-manual'
   const rapid = mode === 'rapid' || manualRapid
@@ -65,6 +67,7 @@ function CastingSession({ mode, visible, onGuide, controls, methodControl, entry
   const [reduceMotion, setReduceMotion] = useState(false)
   const [record, setRecord] = useState<TurtleCastingRecord>()
   const shakeId = useRef(0)
+  const run = useRef<Pick<TurtleCastingHistoryEntry, 'id' | 'savedAt'> | undefined>(undefined)
   const lastEntry = entries.at(-1)
   const lastToss = rapid ? rapidFaces : typeof lastEntry !== 'number' ? lastEntry : undefined
   const mapping = coinMappings[mappingKey]
@@ -114,6 +117,7 @@ function CastingSession({ mode, visible, onGuide, controls, methodControl, entry
   }, [activeShake])
 
   function reset() {
+    run.current = undefined
     setCasting({ entries: [], activeShake: null })
     setManualValues(positions.map(() => undefined))
     setManualCoinRows(positions.map(() => emptyCoins))
@@ -193,7 +197,16 @@ function CastingSession({ mode, visible, onGuide, controls, methodControl, entry
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setRecord(createRecord())
+    const next = createRecord()
+    if (!next) return
+    if (!run.current) {
+      run.current = {
+        id: `turtle-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`,
+        savedAt: new Date().toISOString(),
+      }
+    }
+    setRecord(next)
+    onSave?.({ ...next, ...run.current })
   }
 
   if (!visible) return null

@@ -1,4 +1,4 @@
-import { fullHexagramName, positions, type TurtleCastingRecord } from './casting'
+import { fullHexagramName, positions, turtleMethodLabels, type TurtleCastingRecord } from './casting'
 import zhouyi from './zhouyi.json'
 import readingNotes from './zhouyiReadingNotes.json'
 
@@ -30,14 +30,6 @@ export function sceneCheck(number: number, scene: ReadingScene) {
 }
 
 export function buildTurtleReadingPrompt({ question, input, chart }: TurtleCastingRecord, scene: ReadingScene = '通用') {
-  const methods: Record<TurtleCastingRecord['input']['mode'], string> = {
-    auto: '自动摇卦 · 三枚逐爻',
-    rapid: '自动摇卦 · 六枚速起',
-    'rapid-manual': '手动录入 · 六枚速起',
-    coins: '手动录入 · 三枚逐爻（铜钱面）',
-    values: '手动录入 · 三枚逐爻（爻值）',
-    mixed: '手动录入 · 三枚逐爻',
-  }
   const format = (hexagram: typeof chart.original) =>
     `${fullHexagramName(hexagram)}（第 ${hexagram.number} 卦，上卦 ${hexagram.upper}，下卦 ${hexagram.lower}）`
   const moving = 'movingLines' in chart ? chart.movingLines : undefined
@@ -45,7 +37,7 @@ export function buildTurtleReadingPrompt({ question, input, chart }: TurtleCasti
   const lines = [
     '请依据以下已排好的结果，用白话解读。不要重排卦。',
     question ? `原始所问事项：${question}` : '未填写所问事项，请按通用卦义解读。',
-    `起卦方式：${methods[input.mode]}`,
+    `起卦方式：${turtleMethodLabels[input.mode]}`,
     `本卦：${format(chart.original)}`,
     `本卦卦辞原文：${hexagramText(chart.original.number)?.judgment.original ?? '尚未收录'}`,
     `动爻状态：${moving ? moving.join('、') || '无动爻' : '此法不取动爻'}`,

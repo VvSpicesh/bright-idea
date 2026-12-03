@@ -19,8 +19,9 @@ import { SIX_RULE_SECTIONS } from '../components/sixRuleSections'
 import { NINE_RULE_SECTIONS } from '../components/nineRuleSections'
 import { createRecordSnapshot } from '../features/history/snapshot'
 import { deleteRecord, updateRecord } from '../features/history/records'
-import { loadRecords, saveRecords, saveRecordOnce } from '../features/history/storage'
-import type { DivinationRecord } from '../features/history/types'
+import { loadRecords, saveHistory, saveRecordOnce, saveTurtleRecord, type LoadRecordsResult } from '../features/history/storage'
+import type { DivinationRecord, HistoryRecords } from '../features/history/types'
+import type { TurtleCastingHistoryEntry } from '../features/turtle-casting/casting'
 
 type CastingSection = '小六壬' | '龟壳摇卦'
 type Section = CastingSection | '记录' | '解说'
@@ -108,7 +109,7 @@ export function App() {
   const [timeError, setTimeError] = useState('')
   const [runId, setRunId] = useState('')
   const [runCreatedAt, setRunCreatedAt] = useState('')
-  const [recordState, setRecordState] = useState<{ records: DivinationRecord[]; error?: string; message?: string }>(loadRecords)
+  const [recordState, setRecordState] = useState<LoadRecordsResult & { message?: string }>(loadRecords)
 
   const publishResult = (nextResult: DivinationResult, source: ResultSource) => {
     setResult(nextResult)
@@ -122,7 +123,7 @@ export function App() {
     try {
       const record = createRecordSnapshot({ id: createUniqueId('record'), runId, createdAt: runCreatedAt, question, ruleSystem: ruleSystems[result.ruleSystemId], result, source: resultSource })
       const saved = saveRecordOnce(record)
-      setRecordState({ records: saved.records, error: saved.warning, message: undefined })
+      setRecordState(saved)
     } catch (error) {
       setRecordState((current) => ({ ...current, error: error instanceof Error ? error.message : '记录保存失败。' }))
     }
@@ -208,9 +209,17 @@ export function App() {
     setSelectedInput(0)
   }
 
+  function saveTurtleHistory(record: TurtleCastingHistoryEntry) {
+    try {
+      setRecordState(saveTurtleRecord(record))
+    } catch (error) {
+      setRecordState((current) => ({ ...current, error: error instanceof Error ? error.message : '记录保存失败。' }))
+    }
+  }
+
   const renderNavigationPage = () => {
     if (activeSection === '龟壳摇卦' || activeSection === '解说') return <>
-      <div className="turtle-host" hidden={activeSection !== '龟壳摇卦'}><TurtleCastingPage onGuide={() => openCastingGuide('龟壳摇卦')} /></div>
+      <div className="turtle-host" hidden={activeSection !== '龟壳摇卦'}><TurtleCastingPage onSave={saveTurtleHistory} onGuide={() => openCastingGuide('龟壳摇卦')} /></div>
       {activeSection === '解说' && <>
         <div className="page-heading">
           <h1 className="guide-title">解说</h1>
@@ -228,10 +237,10 @@ export function App() {
         </div>
       </>}
     </>
-    const replaceRecords = (nextRecords: readonly DivinationRecord[], message: string) => {
+    const replaceRecords = (history: HistoryRecords, message: string) => {
       try {
-        saveRecords(nextRecords)
-        setRecordState({ records: [...nextRecords], error: undefined, message })
+        saveHistory(history)
+        setRecordState({ records: [...history.records], turtleRecords: [...history.turtleRecords], message })
         return true
       } catch (error) {
         setRecordState((current) => ({ ...current, error: error instanceof Error ? error.message : '记录保存失败。' }))
@@ -251,7 +260,11 @@ export function App() {
       publishResult(nextResult, source)
       navigate('小六壬')
     }
-    if (activeSection === '记录') return <RecordsPage records={recordState.records} notice={recordState.error || recordState.message} onReplace={replaceRecords} onUpdate={(id, patch) => replaceRecords(updateRecord(recordState.records, id, patch), '复盘已保存。')} onDelete={(id) => replaceRecords(deleteRecord(recordState.records, id), '记录已删除。')} onClear={() => replaceRecords([], '全部记录已清空。')} onRerun={rerunRecord} />
+    if (activeSection === '记录') return <RecordsPage records={recordState.records} turtleRecords={recordState.turtleRecords}
+      notice={recordState.error || recordState.message} onReplace={replaceRecords}
+      onUpdate={(id, patch) => replaceRecords({ ...recordState, records: updateRecord(recordState.records, id, patch) }, '复盘已保存。')}
+      onDelete={(id) => replaceRecords({ ...recordState, records: deleteRecord(recordState.records, id) }, '记录已删除。')}
+      onClear={() => replaceRecords({ records: [], turtleRecords: [] }, '全部记录已清空。')} onRerun={rerunRecord} />
     const heading = <div className="page-heading"><h1 className="module-title">小六壬掌诀</h1><a className="text-button compact-button turtle-guide-link" href="#rules" onClick={(event) => { event.preventDefault(); openCastingGuide('小六壬') }}>解说</a></div>
     return result ? <ResultView heading={heading} result={result} question={question} source={resultSource!} onBack={resetToForm} onRandomize={changeRandomSet} /> : <DivinationForm heading={heading}
       ruleSystem={ruleSystem} setRuleSystem={setRuleSystem} question={question} setQuestion={setQuestion}

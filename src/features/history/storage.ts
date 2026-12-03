@@ -1,7 +1,10 @@
-import { RECORD_SCHEMA_VERSION, RECORD_STORAGE_KEY, type DivinationRecord, type RecordEnvelope } from './types'
+import { isTurtleCastingHistoryEntry } from './turtleHistory'
+import type { TurtleCastingHistoryEntry } from '../turtle-casting/casting'
+import { RECORD_SCHEMA_VERSION, RECORD_STORAGE_KEY, type DivinationRecord, type HistoryRecords, type RecordEnvelope } from './types'
 
 export interface LoadRecordsResult {
   readonly records: DivinationRecord[]
+  readonly turtleRecords: TurtleCastingHistoryEntry[]
   readonly error?: string
 }
 
@@ -86,10 +89,14 @@ export function isDivinationRecord(value: unknown): value is DivinationRecord {
 export function parseRecordEnvelope(value: unknown): RecordEnvelope {
   if (!value || typeof value !== 'object') throw new Error('备份文件不是有效对象')
   const envelope = value as Record<string, unknown>
-  if (!hasOnlyKeys(envelope, ['schemaVersion', 'records'])) throw new Error('备份文件包含不支持的字段')
+  if (!hasOnlyKeys(envelope, ['schemaVersion', 'records', 'turtleRecords'])) throw new Error('备份文件包含不支持的字段')
   if (envelope.schemaVersion !== RECORD_SCHEMA_VERSION) throw new Error(`不支持的记录版本：${String(envelope.schemaVersion)}`)
   if (!Array.isArray(envelope.records) || !envelope.records.every(isDivinationRecord)) throw new Error('备份文件中的记录结构无效')
-  return { schemaVersion: RECORD_SCHEMA_VERSION, records: envelope.records }
+  const turtleRecords = envelope.turtleRecords
+  if (turtleRecords !== undefined && (!Array.isArray(turtleRecords) || !turtleRecords.every(isTurtleCastingHistoryEntry))) {
+    throw new Error('备份文件中的龟壳摇卦记录结构无效')
+  }
+  return { schemaVersion: RECORD_SCHEMA_VERSION, records: envelope.records, turtleRecords }
 }
 
 export function loadRecords(storage: Storage = localStorage): LoadRecordsResult {
@@ -97,19 +104,28 @@ export function loadRecords(storage: Storage = localStorage): LoadRecordsResult 
   try {
     raw = storage.getItem(RECORD_STORAGE_KEY)
   } catch {
-    return { records: [], error: '无法读取本地记录，请检查浏览器存储或隐私设置。' }
+    return { records: [], turtleRecords: [], error: '无法读取本地记录，请检查浏览器存储或隐私设置。' }
   }
-  if (!raw) return { records: [] }
+  if (!raw) return { records: [], turtleRecords: [] }
   try {
     const envelope = parseRecordEnvelope(JSON.parse(raw) as unknown)
-    return { records: [...envelope.records].sort((left, right) => right.createdAt.localeCompare(left.createdAt)) }
+    return {
+      records: [...envelope.records].sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
+      turtleRecords: [...(envelope.turtleRecords ?? [])].sort((left, right) => Date.parse(right.castAt) - Date.parse(left.castAt)),
+    }
   } catch {
-    return { records: [], error: '本地记录数据已损坏，暂未读取。你可以导入有效备份恢复；现有损坏数据不会自动删除。' }
+    return { records: [], turtleRecords: [], error: '本地记录数据已损坏，暂未读取。你可以导入有效备份恢复；现有损坏数据不会自动删除。' }
   }
 }
 
 export function saveRecords(records: readonly DivinationRecord[], storage: Storage = localStorage): void {
-  const envelope: RecordEnvelope = { schemaVersion: RECORD_SCHEMA_VERSION, records }
+  const loaded = loadRecords(storage)
+  if (loaded.error) throw new Error(`记录保存失败。 ${loaded.error}`)
+  saveHistory({ records, turtleRecords: loaded.turtleRecords }, storage)
+}
+
+export function saveHistory({ records, turtleRecords }: HistoryRecords, storage: Storage = localStorage): void {
+  const envelope: RecordEnvelope = { schemaVersion: RECORD_SCHEMA_VERSION, records, ...(turtleRecords.length ? { turtleRecords } : {}) }
   try {
     storage.setItem(RECORD_STORAGE_KEY, JSON.stringify(envelope))
   } catch {
@@ -117,12 +133,22 @@ export function saveRecords(records: readonly DivinationRecord[], storage: Stora
   }
 }
 
-export function saveRecordOnce(record: DivinationRecord, storage: Storage = localStorage): { records: DivinationRecord[]; added: boolean; warning?: string } {
+export function saveRecordOnce(record: DivinationRecord, storage: Storage = localStorage): LoadRecordsResult & { added: boolean } {
   const loaded = loadRecords(storage)
   if (loaded.error) throw new Error(`${loaded.error} 为避免覆盖原数据，本次记录未保存。`)
   const existing = loaded.records.find((item) => item.runId === record.runId)
-  if (existing) return { records: loaded.records, added: false, warning: loaded.error }
+  if (existing) return { ...loaded, added: false }
   const records = [record, ...loaded.records]
-  saveRecords(records, storage)
-  return { records, added: true, warning: loaded.error }
+  saveHistory({ ...loaded, records }, storage)
+  return { ...loaded, records, added: true }
+}
+
+export function saveTurtleRecord(record: TurtleCastingHistoryEntry, storage: Storage = localStorage): LoadRecordsResult {
+  const loaded = loadRecords(storage)
+  if (loaded.error) throw new Error(`${loaded.error} 为避免覆盖原数据，本次记录未保存。`)
+  const existing = loaded.turtleRecords.find((entry) => entry.id === record.id)
+  if (existing && JSON.stringify(existing) === JSON.stringify(record)) return loaded
+  const turtleRecords = [record, ...loaded.turtleRecords.filter((entry) => entry.id !== record.id)]
+  saveHistory({ ...loaded, turtleRecords }, storage)
+  return { ...loaded, turtleRecords }
 }

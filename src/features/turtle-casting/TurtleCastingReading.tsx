@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { formatDateTimeLocal } from '../divination/methods'
-import { fullHexagramName, hexagramCatalog, positions, type TurtleCastingRecord } from './casting'
+import { formatTurtleRecordTime, fullHexagramName, hexagramCatalog, positions, type TurtleCastingRecord } from './casting'
 import { YaoDiagram } from './YaoDiagram'
 import {
   buildTurtleReadingPrompt, hexagramDetail, hexagramText, lineDetail, movingLineText,
@@ -89,7 +88,7 @@ export default function TurtleCastingReading({ record }: { record: TurtleCasting
     </div>
     <div ref={readingBody} className="turtle-reading-body" role="region" aria-label="解读正文" tabIndex={0}>
       {manualCopy && <textarea className="compact-input" aria-label="可手动复制的提示词" readOnly value={manualCopy} onFocus={(event) => event.currentTarget.select()} />}
-      <p>起卦时间 · {formatDateTimeLocal(new Date(record.castAt)).replace('T', ' ')}</p>
+      <p>起卦时间 · {formatTurtleRecordTime(record)}（{record.timeZone}）</p>
     {record.question && <p>原问题 · {record.question}</p>}
     <HexagramReading hexagram={original} />
     <fieldset className="turtle-method turtle-reading-scenes">

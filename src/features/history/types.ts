@@ -2,6 +2,8 @@ import type { DivinationMethod } from '../divination/methods'
 import type { Intent, InterpretationDirection } from '../divination/questionContext'
 import type { CalculationStep, Element, RuleSystemId } from '../../rules'
 
+import type { TurtleCastingHistoryEntry } from '../turtle-casting/casting'
+
 export const RECORD_SCHEMA_VERSION = 1 as const
 export const RECORD_STORAGE_KEY = 'bright-idea:divination-records'
 
@@ -78,7 +80,13 @@ export interface DivinationRecord {
   readonly updatedAt: string
 }
 
+export interface HistoryRecords {
+  readonly records: readonly DivinationRecord[]
+  readonly turtleRecords: readonly TurtleCastingHistoryEntry[]
+}
+
 export interface RecordEnvelope {
   readonly schemaVersion: typeof RECORD_SCHEMA_VERSION
   readonly records: readonly DivinationRecord[]
+  readonly turtleRecords?: readonly TurtleCastingHistoryEntry[]
 }

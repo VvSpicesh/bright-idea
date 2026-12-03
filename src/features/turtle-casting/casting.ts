@@ -143,3 +143,22 @@ export interface TurtleCastingRecord {
 }
 
 export type TurtleCastingHistoryEntry = TurtleCastingRecord & { id: string; savedAt: string }
+
+export const turtleMethodLabels: Record<TurtleCastingRecord['input']['mode'], string> = {
+  auto: '自动摇卦 · 三枚逐爻',
+  rapid: '自动摇卦 · 六枚速起',
+  'rapid-manual': '手动录入 · 六枚速起',
+  coins: '手动录入 · 三枚逐爻（铜钱面）',
+  values: '手动录入 · 三枚逐爻（爻值）',
+  mixed: '手动录入 · 三枚逐爻',
+}
+
+export function formatTurtleRecordTime({ castAt, timeZone }: TurtleCastingRecord) {
+  const options = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false } as const
+  const date = new Date(castAt)
+  try {
+    return new Intl.DateTimeFormat('zh-CN', { ...options, timeZone }).format(date)
+  } catch {
+    return new Intl.DateTimeFormat('zh-CN', { ...options, timeZone: 'UTC' }).format(date) + ' UTC'
+  }
+}

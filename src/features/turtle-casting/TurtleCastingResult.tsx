@@ -4,7 +4,7 @@ import { YaoLine } from './YaoDiagram'
 
 const TurtleCastingReading = lazy(() => import('./TurtleCastingReading'))
 
-export function TurtleCastingResult({ record, onBack, onReset }: { record: TurtleCastingRecord; onBack?: () => void; onReset?: () => void }) {
+export function TurtleCastingResult({ record, onBack, onReset, onDelete, backLabel = '返回起卦' }: { record: TurtleCastingRecord; onBack?: () => void; onReset?: () => void; onDelete?: () => void; backLabel?: string }) {
   const { chart } = record
   const movingChart = 'movingLines' in chart ? chart : undefined
   const changed = movingChart?.changed
@@ -24,9 +24,10 @@ export function TurtleCastingResult({ record, onBack, onReset }: { record: Turtl
         {changed && 'changedYang' in line && <td><YaoLine yang={line.changedYang} /></td>}
       </tr>)}</tbody>
     </table>
-    {(onBack || onReset) && <div className="turtle-result-actions">
-      {onBack && <button type="button" className="secondary-button" onClick={onBack}>返回起卦</button>}
+    {(onBack || onReset || onDelete) && <div className="turtle-result-actions">
+      {onBack && <button type="button" className="secondary-button" onClick={onBack}>{backLabel}</button>}
       {onReset && <button type="button" className="secondary-button" onClick={onReset}>重新起卦</button>}
+      {onDelete && <button type="button" className="secondary-button" onClick={onDelete}>删除此记录</button>}
     </div>}
     </div>
     <Suspense fallback={<p className="result-panel turtle-reading-loading" role="status">正在加载详细解读…</p>}>
