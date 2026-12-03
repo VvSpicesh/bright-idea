@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { RECORD_STORAGE_KEY } from '../features/history/types'
 
@@ -12,7 +12,101 @@ function enterNumbers(values: string[]) {
 }
 
 describe('三数起课应用流程', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    window.history.replaceState(null, '', window.location.pathname)
+  })
+  it.each(['#rules', '#preface', '#nine-counting'])('旧解说链接 %s 打开小六壬标签', (hash) => {
+    window.history.replaceState(null, '', hash)
+    render(<App />)
+    expect(screen.getByRole('tab', { name: '小六壬', selected: true })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '序' })).toBeInTheDocument()
+    if (hash === '#nine-counting') {
+      expect(screen.getByRole('heading', { name: '九宫连续计数' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '连续计数', current: 'location', hidden: true })).toBeInTheDocument()
+    }
+  })
+
+  it('底部解说按起卦模块选中标签，标签可以切换', () => {
+    render(<App />)
+    const nav = within(screen.getByRole('navigation', { name: '主要导航' }))
+    fireEvent.click(nav.getByRole('button', { name: '解说' }))
+    expect(screen.getByRole('tab', { name: '小六壬', selected: true })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: '六爻' }))
+    expect(screen.getByRole('navigation', { name: '六爻解说目录' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: '小六壬' }))
+    expect(screen.getByRole('navigation', { name: '规则目录' })).toBeInTheDocument()
+    fireEvent.click(nav.getByRole('button', { name: '龟壳摇卦' }))
+    fireEvent.click(nav.getByRole('button', { name: '解说' }))
+    expect(screen.getByRole('tab', { name: '六爻', selected: true })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '返回摇卦' })).not.toBeInTheDocument()
+  })
+
+  it('六爻章节链接直接打开对应目录位置', () => {
+    window.history.replaceState(null, '', '#liuyao-coins')
+    render(<App />)
+    expect(screen.getByRole('tab', { name: '六爻', selected: true })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '解说目录 · 铜钱规则' }))
+    expect(screen.getByRole('button', { name: '铜钱规则', current: 'location' })).toBeInTheDocument()
+  })
+
+  it('从摇卦直达六爻解说后返回，保留事项、爻位和铜钱', () => {
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    try {
+      render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: '龟壳摇卦' }))
+      fireEvent.change(screen.getByLabelText('所问事项'), { target: { value: '测试事项' } })
+      fireEvent.click(screen.getByRole('button', { name: '摇初爻' }))
+      fireEvent.click(screen.getByRole('button', { name: '跳过动画' }))
+      const coins = screen.getByRole('group', { name: '落定铜钱' }).textContent
+      const progress = screen.getByRole('list', { name: '六爻进度' }).textContent
+      fireEvent.click(screen.getByRole('link', { name: '六爻解说' }))
+      expect(screen.getByRole('tab', { name: '六爻', selected: true })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('tab', { name: '小六壬' }))
+      fireEvent.click(screen.getByRole('button', { name: '返回摇卦' }))
+      expect(screen.getByLabelText('所问事项')).toHaveValue('测试事项')
+      expect(screen.getByRole('group', { name: '落定铜钱' }).textContent).toBe(coins)
+      expect(screen.getByRole('list', { name: '六爻进度' }).textContent).toBe(progress)
+      expect(screen.getByRole('button', { name: '摇下一爻' })).toBeEnabled()
+    } finally {
+      scroll.mockRestore()
+    }
+  })
+
+  it('小六壬直达规则并高亮目录，返回后保留时间方式、所问事项和结果', async () => {
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    try {
+      render(<App />)
+      fireEvent.click(screen.getByRole('tab', { name: '时间起课' }))
+      fireEvent.change(screen.getByLabelText(/所问事项/), { target: { value: '何时出发' } })
+      fireEvent.change(screen.getByLabelText('公历日期时间'), { target: { value: '2026-12-03T11:30' } })
+
+      const openRules = () => {
+        const panel = screen.getByRole('heading', { name: '小六壬掌诀' }).closest('.form-panel, .result-panel')!
+        fireEvent.click(within(panel as HTMLElement).getByRole('link', { name: '解说' }))
+      }
+      openRules()
+      expect(screen.getByRole('tab', { name: '小六壬', selected: true })).toBeInTheDocument()
+      expect(window.location.hash).toBe('#rules')
+      fireEvent.click(screen.getByRole('button', { name: '规则目录：规则' }))
+      expect(within(screen.getByRole('navigation', { name: '规则目录' })).getByRole('button', { name: '规则', current: 'location' })).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: '返回起课' }))
+      expect(screen.getByRole('tab', { name: '时间起课', selected: true })).toBeInTheDocument()
+      expect(screen.getByLabelText(/所问事项/)).toHaveValue('何时出发')
+      expect(screen.getByLabelText('公历日期时间')).toHaveValue('2026-12-03T11:30')
+      fireEvent.click(screen.getByRole('button', { name: '按此时间起课' }))
+      expect(await screen.findByRole('heading', { name: '何时出发' })).toBeInTheDocument()
+
+      openRules()
+      fireEvent.click(screen.getByRole('button', { name: '返回起课' }))
+      expect(screen.getByRole('heading', { name: '何时出发' })).toBeInTheDocument()
+      expect(screen.getByText(/六宫 · 时间起课 ·/)).toBeInTheDocument()
+    } finally {
+      scroll.mockRestore()
+    }
+  })
+
   it('uses the in-app keypad for multi-digit values and editing', () => {
     render(<App />)
     fireEvent.click(screen.getByLabelText('第1数'))
@@ -153,7 +247,7 @@ describe('三数起课应用流程', () => {
     fireEvent.click(screen.getByRole('button', { name: '记录' }))
     expect(screen.getByRole('heading', { name: '记录' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '还没有起课记录' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '规则' }))
+    fireEvent.click(screen.getByRole('button', { name: '解说' }))
     expect(screen.getByRole('heading', { name: '规则' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '六宫小六壬体系说明' })).toBeInTheDocument()
     expect(document.querySelectorAll('.palace-rule-card')).toHaveLength(6)

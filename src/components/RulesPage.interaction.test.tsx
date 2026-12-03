@@ -34,14 +34,17 @@ describe('规则页折叠卡片', () => {
     HTMLElement.prototype.scrollIntoView = scrollIntoView
     render(<RulesPage />)
     const items = document.querySelectorAll('.rules-desktop-toc .rules-toc-list button')
-    expect(items).toHaveLength(SIX_RULE_SECTIONS.length)
+    expect(items).toHaveLength(SIX_RULE_SECTIONS.length + 1)
+    fireEvent.click(items[0])
+    expect(items[0]).toHaveAttribute('aria-current', 'location')
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(document.getElementById('rules'))
     SIX_RULE_SECTIONS.forEach(({ id }) => expect(document.getElementById(id)).toBeInTheDocument())
     const ids = [...document.querySelectorAll('[id]')].map((element) => element.id).filter(Boolean)
     expect(new Set(ids).size).toBe(ids.length)
-    fireEvent.click(items[1])
+    fireEvent.click(items[2])
     expect(scrollIntoView).toHaveBeenCalled()
     expect(window.location.hash).toBe(`#${RULE_SECTIONS[1].id}`)
-    expect(items[1]).toHaveClass('is-active')
+    expect(items[2]).toHaveClass('is-active')
   })
 
   it('supports the mobile directory and hash entry point', async () => {

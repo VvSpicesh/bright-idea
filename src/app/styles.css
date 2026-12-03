@@ -293,9 +293,9 @@ h2 { margin: 0 0 8px; font-size: 1.35rem; }
   .rules-desktop-toc .rules-toc-toggle { display: none; }
   .main-content.has-library { width: min(100%, 1180px); }
   .app-shell:has(.main-content.has-result) { height: 100dvh; min-height: 0; }
-  .main-content.has-result { display: flex; width: min(100%, 1400px); height: 100%; min-height: 0; flex: none; flex-direction: column; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) var(--bottom-nav-height) max(12px, env(safe-area-inset-left)); }
-  .has-result .brand-block { flex: 0 0 auto; margin-bottom: clamp(4px, 1dvh, 8px); }
-  .has-result .result-panel { min-height: 0; flex: 1; padding: clamp(8px, 1.4dvh, 12px); }
+  .main-content.has-result { display: flex; height: 100%; min-height: 0; flex: none; flex-direction: column;  }
+  .has-result .result-panel { display: flex; flex-direction: column; }
+  .has-result .result-panel { min-height: 0; flex: 1; }
   .result-layout { display: grid; height: 100%; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto; column-gap: clamp(10px, 1.5vw, 20px); row-gap: 6px; }
   .result-left, .revealed-result { display: contents; }
   .result-left-top, .result-right-top { min-width: 0; min-height: 0; }
@@ -338,3 +338,18 @@ h2 { margin: 0 0 8px; font-size: 1.35rem; }
 @media (max-width: 560px) { .brand-block { align-items: flex-start; flex-direction: column; gap: 0; margin-bottom: 6px; } .app-title { line-height: 32px; } .disclaimer { line-height: 1.2; text-align: left; } }
 @media (max-width: 560px) { .section-heading, .result-header, .animation-heading { align-items: center; } .result-header { flex-direction: row; } .animation-heading { flex-direction: row; } .result-header h2 { max-width: 13rem; font-size: 1.05rem; } .animation-actions { gap: 4px; } .text-button { min-height: 34px; padding: 4px 6px; font-size: .72rem; } .hand-stage { width: min(100%, 230px); } .ai-export-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; } .ai-export-actions button { min-width: 0; min-height: 32px; padding: 4px 5px; } }
 @media (max-width: 380px) { .main-content { padding-right: 12px; padding-left: 12px; } .nav-item { min-width: 82px; } .form-panel, .result-panel, .status-panel { padding-right: 10px; padding-left: 10px; } .pass-card { padding: 6px; } .pass-card h3 { font-size: .9rem; } .pass-card p { font-size: .6rem; } .hand-stage { width: 220px; } }
+
+.guide-title { margin: 0 0 6px; font-size: 1.15rem; }
+.module-title { margin: 0; font-size: 1.3rem; }
+
+.rules-intro { margin-top: 0; }
+
+/* The navigation row and the actual header take their natural heights first. */
+.app-shell.is-turtle { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; min-height: 0; }
+.is-turtle .main-content { display: flex; flex-direction: column; min-height: 0; padding-block: max(4px, env(safe-area-inset-top)) 4px; }
+.is-turtle .brand-block { flex: none; flex-direction: row; align-items: center; gap: 5px 10px; margin-bottom: 4px; }
+.is-turtle .app-title { flex: none; font-size: 1.08rem; line-height: 24px; }
+.is-turtle .disclaimer { text-align: right; }
+.is-turtle .turtle-host { flex: 1; min-height: 0; min-width: 0; }
+.is-turtle .bottom-nav { position: static; gap: 4px; padding-block: 2px max(4px, env(safe-area-inset-bottom)); }
+.is-turtle .nav-item { min-height: 44px; min-width: 0; flex: 0 1 120px; padding-inline: 4px; gap: 4px; }

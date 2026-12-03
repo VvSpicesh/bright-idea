@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { calculateThreePasses, classicSixRules, ruleSystems, xunNineRules } from '../rules'
 import type { DivinationResult, RuleSystem } from '../rules'
 import { isParsedNumber, parsePositiveInteger } from '../features/divination/numberInput'
@@ -11,14 +11,36 @@ import { LeftHandAnimation, PassResults } from '../components/LeftHandAnimation'
 import { DivinationInterpretation } from '../components/DivinationInterpretation'
 import { detectInterpretationDirection, type InterpretationDirection } from '../features/divination/interpretation'
 import { LocalGeminiInterpretation } from '../components/LocalGeminiInterpretation'
+import { SixLinesGuide } from '../features/turtle-casting/SixLinesGuide'
+import { TurtleCastingPage } from '../features/turtle-casting/TurtleCastingPage'
 import { RecordsPage } from '../components/RecordsPage'
 import { RulesPage } from '../components/RulesPage'
+import { SIX_RULE_SECTIONS } from '../components/sixRuleSections'
+import { NINE_RULE_SECTIONS } from '../components/nineRuleSections'
 import { createRecordSnapshot } from '../features/history/snapshot'
 import { deleteRecord, updateRecord } from '../features/history/records'
 import { loadRecords, saveRecords, saveRecordOnce } from '../features/history/storage'
 import type { DivinationRecord } from '../features/history/types'
 
-type Section = '起课' | '记录' | '规则'
+type CastingSection = '小六壬' | '龟壳摇卦'
+type Section = CastingSection | '记录' | '解说'
+
+const guideTabs = ['小六壬', '六爻'] as const
+type GuideTab = (typeof guideTabs)[number]
+
+function guideFromHash(): GuideTab | undefined {
+  const hash = window.location.hash
+  if (hash === '#liuyao' || hash.startsWith('#liuyao-')) return '六爻'
+  const legacy = ['rules', 'rule', 'preface', 'intro', '规则', '序']
+  if (legacy.some((alias) => hash === `#${alias}` || hash === `#${encodeURIComponent(alias)}`)
+    || [...SIX_RULE_SECTIONS, ...NINE_RULE_SECTIONS].some(({ id }) => hash === `#${id}`)) return '小六壬'
+}
+
+function clearGuideHash() {
+  if (guideFromHash()) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+}
+
+
 type InputMode = DivinationMethod
 
 type ResultSource =
@@ -27,14 +49,47 @@ type ResultSource =
   | { method: 'random' }
   | { method: 'time'; values: TimeDivinationValues }
 
-const sections: Section[] = ['起课', '记录', '规则']
+const sections: Section[] = ['小六壬', '龟壳摇卦', '记录', '解说']
 
 function createUniqueId(prefix: string): string {
   return `${prefix}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`
 }
 
 export function App() {
-  const [activeSection, setActiveSection] = useState<Section>('起课')
+  const [activeSection, setActiveSection] = useState<Section>(() => guideFromHash() ? '解说' : '小六壬')
+  const [castingSection, setCastingSection] = useState<CastingSection>('小六壬')
+  const [guideTab, setGuideTab] = useState<GuideTab>(() => guideFromHash() ?? '小六壬')
+  const [guideReturn, setGuideReturn] = useState<CastingSection>()
+
+  useEffect(() => {
+    function openLinkedGuide() {
+      const tab = guideFromHash()
+      if (!tab) return
+      setGuideTab(tab)
+      setActiveSection('解说')
+    }
+    window.addEventListener('hashchange', openLinkedGuide)
+    return () => window.removeEventListener('hashchange', openLinkedGuide)
+  }, [])
+
+  function navigate(section: Section) {
+    clearGuideHash()
+    setGuideReturn(undefined)
+    if (section === '小六壬' || section === '龟壳摇卦') setCastingSection(section)
+    if (section === '解说') setGuideTab(castingSection === '龟壳摇卦' ? '六爻' : '小六壬')
+    setActiveSection(section)
+  }
+
+  function openCastingGuide(section: CastingSection) {
+    clearGuideHash()
+    setGuideReturn(section)
+    const isTurtle = section === '龟壳摇卦'
+    if (!isTurtle) window.history.replaceState(window.history.state, '', '#rules')
+    setGuideTab(isTurtle ? '六爻' : '小六壬')
+    setActiveSection('解说')
+    if (isTurtle) window.scrollTo(0, 0)
+  }
+
   const [ruleSystem, setRuleSystem] = useState<RuleSystem>(classicSixRules)
   const [question, setQuestion] = useState('')
   const [inputs, setInputs] = useState(['', '', ''])
@@ -154,6 +209,25 @@ export function App() {
   }
 
   const renderNavigationPage = () => {
+    if (activeSection === '龟壳摇卦' || activeSection === '解说') return <>
+      <div className="turtle-host" hidden={activeSection !== '龟壳摇卦'}><TurtleCastingPage onGuide={() => openCastingGuide('龟壳摇卦')} /></div>
+      {activeSection === '解说' && <>
+        <div className="page-heading">
+          <h1 className="guide-title">解说</h1>
+          {guideReturn && <button type="button" className="secondary-button" onClick={() => { navigate(guideReturn); window.scrollTo(0, 0) }}>{guideReturn === '龟壳摇卦' ? '返回摇卦' : '返回起课'}</button>}
+        </div>
+        <div className="mode-tabs" role="tablist" aria-label="解说分类">
+          {guideTabs.map((tab) => <button key={tab} type="button" role="tab" id={`guide-tab-${tab}`} aria-selected={guideTab === tab} aria-controls="guide-content" className={guideTab === tab ? 'mode-tab is-active' : 'mode-tab'} onClick={() => {
+            if (tab === guideTab) return
+            clearGuideHash()
+            setGuideTab(tab)
+          }}>{tab}</button>)}
+        </div>
+        <div role="tabpanel" id="guide-content" aria-labelledby={`guide-tab-${guideTab}`}>
+          {guideTab === '六爻' ? <SixLinesGuide /> : <RulesPage />}
+        </div>
+      </>}
+    </>
     const replaceRecords = (nextRecords: readonly DivinationRecord[], message: string) => {
       try {
         saveRecords(nextRecords)
@@ -175,11 +249,11 @@ export function App() {
       setInputMode(record.method)
       setInputs([...record.inputs])
       publishResult(nextResult, source)
-      setActiveSection('起课')
+      navigate('小六壬')
     }
     if (activeSection === '记录') return <RecordsPage records={recordState.records} notice={recordState.error || recordState.message} onReplace={replaceRecords} onUpdate={(id, patch) => replaceRecords(updateRecord(recordState.records, id, patch), '复盘已保存。')} onDelete={(id) => replaceRecords(deleteRecord(recordState.records, id), '记录已删除。')} onClear={() => replaceRecords([], '全部记录已清空。')} onRerun={rerunRecord} />
-    if (activeSection === '规则') return <RulesPage />
-    return result ? <ResultView result={result} question={question} source={resultSource!} onBack={resetToForm} onRandomize={changeRandomSet} /> : <DivinationForm
+    const heading = <div className="page-heading"><h1 className="module-title">小六壬掌诀</h1><a className="text-button compact-button turtle-guide-link" href="#rules" onClick={(event) => { event.preventDefault(); openCastingGuide('小六壬') }}>解说</a></div>
+    return result ? <ResultView heading={heading} result={result} question={question} source={resultSource!} onBack={resetToForm} onRandomize={changeRandomSet} /> : <DivinationForm heading={heading}
       ruleSystem={ruleSystem} setRuleSystem={setRuleSystem} question={question} setQuestion={setQuestion}
       inputs={inputs} errors={errors} retainedInputs={retainedInputs} updateInput={updateInput} onSubmit={startDivination} selectedInput={selectedInput} setSelectedInput={setSelectedInput}
       inputMode={inputMode} setInputMode={switchInputMode} characterInput={characterInput} setCharacterInput={setCharacterInput}
@@ -190,10 +264,10 @@ export function App() {
   }
 
   return (
-    <div className="app-shell">
-      <main className={result && activeSection === '起课' ? 'main-content has-result' : activeSection !== '起课' ? 'main-content has-library' : 'main-content'}>
+    <div className={`app-shell${activeSection === '龟壳摇卦' ? ' is-turtle' : ''}`}>
+      <main className={result && activeSection === '小六壬' ? 'main-content has-library has-result' : 'main-content has-library'}>
         <header className="brand-block">
-          <p className="app-title">小六壬掌诀</p>
+          <p className="app-title">算个卦</p>
           <p className="disclaimer">传统文化研究与娱乐用途，不构成现实领域的专业建议。</p>
         </header>
 
@@ -209,9 +283,9 @@ export function App() {
             type="button"
             className={activeSection === section ? 'nav-item is-active' : 'nav-item'}
             aria-current={activeSection === section ? 'page' : undefined}
-            onClick={() => setActiveSection(section)}
+            onClick={() => navigate(section)}
           >
-            <span className="nav-icon" aria-hidden="true">{section === '起课' ? '起' : section === '记录' ? '簿' : '序'}</span>
+            <span className="nav-icon" aria-hidden="true">{section === '小六壬' ? '起' : section === '记录' ? '簿' : section === '解说' ? '解' : '卦'}</span>
             <span>{section}</span>
           </button>
         ))}
@@ -220,8 +294,8 @@ export function App() {
   )
 }
 
-function DivinationForm({ ruleSystem, setRuleSystem, question, setQuestion, inputs, errors, retainedInputs, updateInput, onSubmit, inputMode, setInputMode, characterInput, setCharacterInput, characterEntries, characterError, onConfirmCharacters, onCharacterEntriesChange, selectedInput, setSelectedInput, randomInputs, reuseRandomInputs, timeInput, setTimeInput, timeError }: {
-  ruleSystem: RuleSystem; setRuleSystem: (value: RuleSystem) => void; question: string; setQuestion: (value: string) => void
+function DivinationForm({ heading, ruleSystem, setRuleSystem, question, setQuestion, inputs, errors, retainedInputs, updateInput, onSubmit, inputMode, setInputMode, characterInput, setCharacterInput, characterEntries, characterError, onConfirmCharacters, onCharacterEntriesChange, selectedInput, setSelectedInput, randomInputs, reuseRandomInputs, timeInput, setTimeInput, timeError }: {
+  heading: ReactNode; ruleSystem: RuleSystem; setRuleSystem: (value: RuleSystem) => void; question: string; setQuestion: (value: string) => void
   inputs: string[]; errors: string[]; retainedInputs: boolean[]; updateInput: (index: number, value: string) => void; onSubmit: () => void
   inputMode: InputMode; setInputMode: (mode: InputMode) => void; characterInput: string; setCharacterInput: (value: string) => void
   characterEntries: CharacterEntry[] | null; characterError: string; onConfirmCharacters: () => void
@@ -244,6 +318,7 @@ function DivinationForm({ ruleSystem, setRuleSystem, question, setQuestion, inpu
     if (event.key === 'Enter') { event.preventDefault(); handleNumberKey('next') }
   }
   return <section className="form-panel" aria-labelledby="form-title">
+    {heading}
     <div className="section-heading"><span className="panel-mark" aria-hidden="true">卜</span><div><h2 id="form-title">任意三数起课</h2><p>输入三个正整数，查看三传落宫。</p></div></div>
     <fieldset className="system-choice"><legend>规则体系</legend>
       {[classicSixRules, xunNineRules].map((system) => <label className="choice" key={system.id}><input type="radio" name="rule-system" checked={ruleSystem.id === system.id} onChange={() => setRuleSystem(system)} /><span>{system.name}</span></label>)}
@@ -291,7 +366,7 @@ function CharacterConfirmation({ characterInput, setCharacterInput, characterEnt
   return <div className="character-flow"><label className="field-label" htmlFor="characters">三个汉字</label><input className="text-input" id="characters" value={characterInput} onChange={(event) => { setCharacterInput(event.target.value); onEntriesChange(null) }} placeholder="例如：发展顺" aria-invalid={Boolean(characterError)} />{characterError && <p className="error-text">{characterError}</p>}<button className="secondary-button confirm-button" type="button" onClick={onConfirm}>转换并确认笔画</button>{characterEntries && <><p className="data-note">请确认繁体字和笔画后起课。数据口径：康熙笔画，{STROKE_DATA_VERSION}。</p><div className="character-list">{characterEntries.map((entry, index) => <div className="character-row" key={entry.original + index}><div><strong>{entry.original}</strong><span>原字</span></div><label>繁体字<input className="compact-input" value={entry.traditional} onChange={(event) => updateEntry(index, 'traditional', event.target.value)} /></label><span>数据笔画：{entry.dataStrokeCount ?? '未找到'}</span><label>最终笔画<input className="compact-input" inputMode="numeric" value={entry.manualStrokeCount ?? entry.finalStrokeCount ?? ''} onChange={(event) => updateEntry(index, 'manualStrokeCount', event.target.value)} placeholder="手工填写" /></label></div>)}</div><p className="data-note">来源：{STROKE_DATA_SOURCE} · {STROKE_DATA_VERSION}</p><button className="primary-button" type="button" onClick={onSubmit} disabled={!canSubmit}>确认并开始起课</button></>}</div>
 }
 
-function ResultView({ result, question, source, onBack, onRandomize }: { result: DivinationResult; question: string; source: ResultSource; onBack: () => void; onRandomize: () => void }) {
+function ResultView({ heading, result, question, source, onBack, onRandomize }: { heading: ReactNode; result: DivinationResult; question: string; source: ResultSource; onBack: () => void; onRandomize: () => void }) {
   const [direction, setDirection] = useState<InterpretationDirection>(() => detectInterpretationDirection(question))
   const passes = [result.first, result.second, result.third] as const
   const resultIdentityRef = useRef(result)
@@ -315,6 +390,7 @@ function ResultView({ result, question, source, onBack, onRandomize }: { result:
     ? `公历时间：${source.values.solarText}；农历日期：${source.values.lunarText}；时辰：${source.values.shichenName}；原始数字：${result.inputs.join('、')}`
     : undefined
   return <section className="result-panel" aria-labelledby="result-title">
+    {heading}
     <div className="result-layout">
       <div className="result-left">
         <div className="result-left-top">

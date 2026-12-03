@@ -13,9 +13,9 @@ export default defineConfig(({ mode }) => {
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'bright-idea',
-        short_name: 'bright-idea',
-        description: '计算过程透明的小六壬工具',
+        name: '算个卦',
+        short_name: '算个卦',
+        description: '小六壬与龟壳摇卦',
         lang: 'zh-CN',
         start_url: base,
         scope: base,

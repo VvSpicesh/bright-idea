@@ -6,7 +6,7 @@ import { specificTopicLabels } from '../features/divination/questionContext'
 import { getShichen } from '../features/divination/methods'
 import { sixPalaceKnowledge } from '../features/divination/sixPalaceKnowledge'
 import { traditionalPairs, derivedSamePairs } from '../features/divination/dayHourPairs'
-import { RULE_SECTION_GROUPS, type RuleSection, type RuleSectionId } from './rulesSections'
+import { RULE_SECTION_GROUPS, type RuleSection, type RuleSectionId as SystemRuleSectionId } from './rulesSections'
 import { SIX_RULE_SECTIONS } from './sixRuleSections'
 import { NINE_RULE_SECTIONS } from './nineRuleSections'
 
@@ -14,6 +14,7 @@ const palaceSemantics: Record<string, PalaceSemantics> = palaceSemanticsData
 
 const systems: readonly RuleSystem[] = [classicSixRules, xunNineRules]
 const examples: Record<RuleSystemId, readonly [bigint, bigint, bigint]> = { 'classic-six': [6n, 6n, 6n], 'xun-nine': [1n, 12n, 6n] }
+type RuleSectionId = SystemRuleSectionId | 'rules'
 const RULES_ACTIVATION_LINE = 72 + 16
 const timeRanges = [
   ['23:00–00:59', 23], ['01:00–02:59', 1], ['03:00–04:59', 3], ['05:00–06:59', 5],
@@ -65,7 +66,7 @@ function RulesSectionNav({ systemId, onSystemChange }: { systemId: RuleSystemId;
     if (lockedTarget && !navigationLockTarget.current) removeScrollEndHandler()
     if (isNavigatingRef.current) return
     const currentGroupId = systemRef.current === 'classic-six' ? 'six' : 'nine'
-    const current = Array.from(document.querySelectorAll<HTMLElement>('.rules-section[id]')).filter((section) => section.id.startsWith(`${currentGroupId}-`))
+    const current = Array.from(document.querySelectorAll<HTMLElement>('.rules-section[id]')).filter((section) => section.id === 'rules' || section.id.startsWith(`${currentGroupId}-`))
     if (!current.length) return
     const positioned = current.map((section) => ({ section, rect: section.getBoundingClientRect() }))
     const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
@@ -100,7 +101,16 @@ function RulesSectionNav({ systemId, onSystemChange }: { systemId: RuleSystemId;
   }, [])
 
   const handleHistory = useCallback(() => {
-    const hash = window.location.hash.slice(1) as RuleSectionId
+    const fragment = window.location.hash.slice(1)
+    if (['preface', 'intro', '序', encodeURIComponent('序')].includes(fragment)) {
+      document.getElementById('preface')?.scrollIntoView?.({ behavior: 'auto' })
+      return
+    }
+    if (['rules', 'rule', '规则', encodeURIComponent('规则')].includes(fragment)) {
+      queueNavigation('rules', systemRef.current, 'auto')
+      return
+    }
+    const hash = fragment as RuleSectionId
     const target = [...SIX_RULE_SECTIONS, ...NINE_RULE_SECTIONS].find((section) => section.id === hash)
     if (!target) {
       if (window.location.hash) {
@@ -167,11 +177,13 @@ function RulesSectionNav({ systemId, onSystemChange }: { systemId: RuleSystemId;
     queueNavigation(section.id as RuleSectionId, targetSystem, targetSystem === systemId ? 'smooth' : 'auto')
     if (targetSystem !== systemId) onSystemChange(targetSystem)
   }, [onSystemChange, queueNavigation, systemId])
-  const activeTitle = sections.find((section) => section.id === activeSectionId)?.title ?? sections[0].title
+  const activeTitle = activeSectionId === 'rules' ? '规则' : sections.find((section) => section.id === activeSectionId)?.title ?? sections[0].title
   return <nav className={`rules-toc ${mobileOpen ? 'is-open' : ''}`} aria-label="规则目录">
     <div className="rules-system-radio-compat"><label><input type="radio" name="rules-page-system" checked={systemId === 'classic-six'} onChange={() => navigateToRuleSection(SIX_RULE_SECTIONS[0], 'classic-six')} />六宫小六壬</label><label><input type="radio" name="rules-page-system" checked={systemId === 'xun-nine'} onChange={() => navigateToRuleSection(NINE_RULE_SECTIONS[0], 'xun-nine')} />九宫小六壬（荀爽体系）</label></div>
     <button className="rules-toc-toggle" type="button" aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}>规则目录：{activeTitle}</button>
-    <div className="rules-toc-groups">{RULE_SECTION_GROUPS.map((group) => {
+    <div className="rules-toc-groups">
+      <div className="rules-toc-list"><button type="button" className={activeSectionId === 'rules' ? 'is-active' : ''} aria-current={activeSectionId === 'rules' ? 'location' : undefined} onClick={() => queueNavigation('rules', systemId, 'smooth')}>规则</button></div>
+      {RULE_SECTION_GROUPS.map((group) => {
       const selected = group.id === groupId
       const targetSystem = group.id === 'six' ? 'classic-six' : 'xun-nine'
       const groupSections = group.id === 'six' ? SIX_RULE_SECTIONS : NINE_RULE_SECTIONS
@@ -236,5 +248,5 @@ function NineRules({ system }: { system: RuleSystem }) {
 export function RulesPage() {
   const [systemId, setSystemId] = useState<RuleSystemId>('classic-six')
   const system = systems.find((item) => item.id === systemId)!
-  return <section className="content-panel rules-page" aria-labelledby="rules-title"><div className="page-heading"><div><p className="eyebrow">当前配置</p><h2 id="rules-title">规则</h2></div><span>版本 {system.ruleVersion}</span></div><div className="rules-layout"><aside className="rules-desktop-toc"><RulesSectionNav systemId={systemId} onSystemChange={setSystemId} /></aside><div className="rules-content">{systemId === 'classic-six' ? <SixRules system={system} /> : <NineRules system={system} />}</div></div></section>
+  return <section className="content-panel rules-page" aria-labelledby="rules-title"><section id="preface" className="rules-section"><h3>序</h3><p>小六壬掌诀收录六宫和九宫的起课方式、宫位顺序及三传规则。可通过目录查阅对应章节。</p></section><div id="rules" className="page-heading rules-section rules-intro"><div><p className="eyebrow">当前配置</p><h2 id="rules-title">规则</h2></div><span>版本 {system.ruleVersion}</span></div><div className="rules-layout"><aside className="rules-desktop-toc"><RulesSectionNav systemId={systemId} onSystemChange={setSystemId} /></aside><div className="rules-content">{systemId === 'classic-six' ? <SixRules system={system} /> : <NineRules system={system} />}</div></div></section>
 }
