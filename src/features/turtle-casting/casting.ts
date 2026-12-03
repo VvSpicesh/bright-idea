@@ -60,6 +60,10 @@ export const hexagramCatalog = numbers.flatMap((row, upperIndex) => row.map((num
   }
 })).sort((first, second) => first.number - second.number)
 
+export function fullHexagramName({ number, name }: { number: number; name: string }): string {
+  return hexagramCatalog[number - 1]?.fullName ?? name
+}
+
 function identify(yang: readonly boolean[]) {
   const pattern = yang.map(Number).join('')
   const lower = patterns.indexOf(pattern.slice(0, 3))

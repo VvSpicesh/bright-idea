@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { formatDateTimeLocal } from '../divination/methods'
-import { hexagramCatalog, positions, type TurtleCastingRecord } from './casting'
+import { fullHexagramName, hexagramCatalog, positions, type TurtleCastingRecord } from './casting'
 import { YaoDiagram } from './YaoDiagram'
 import {
   buildTurtleReadingPrompt, hexagramDetail, hexagramText, lineDetail, movingLineText,
@@ -24,7 +24,7 @@ function HexagramReading({ hexagram }: { hexagram: Hexagram }) {
   return <>
     <p>整体卦义 · {text?.judgment.plain ?? '尚未收录'}</p>
     <details open>
-      <summary>{hexagram.name}卦辞原文、逐句白话与卦象</summary>
+      <summary>{fullHexagramName(hexagram)}卦辞原文、逐句白话与卦象</summary>
       {shape && detail && <div className="turtle-reading-shape">
         <YaoDiagram upper={shape.upper.lines} lower={shape.lower.lines} />
         <div>
@@ -129,7 +129,7 @@ export default function TurtleCastingReading({ record }: { record: TurtleCasting
           ? '上下卦都变，既要核对各条爻辞指向的内部条件，也要看外部回应是否随之改变。'
           : '变化集中于一组爻，先对照这组爻辞指出的几个条件是否同时成立，另一卦仍可作为比较。'}
         条目顺序按卦图爻位排列。</p>}
-      <h3>变卦解读 · {changed.name}</h3>
+      <h3>变卦解读 · {fullHexagramName(changed)}</h3>
       <p>{moving.map((line) => `${line.position}${line.yang ? '由阳变阴' : '由阴变阳'}`).join('，')}。上卦{original.upper === changed.upper ? `仍为${changed.upper}` : `由${original.upper}变为${changed.upper}`}，下卦{original.lower === changed.lower ? `仍为${changed.lower}` : `由${original.lower}变为${changed.lower}`}。</p>
       <p>{changedRelationship(original, changed)}</p>
       <HexagramReading hexagram={changed} />

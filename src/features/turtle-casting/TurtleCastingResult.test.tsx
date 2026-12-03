@@ -50,7 +50,7 @@ it('自动与手动同盘解读一致，提示词保留实际起卦方式', asyn
 it('六枚速起地雷复直接显示卦辞和白话，保留不取动爻状态', async () => {
   const faces = ['back', 'front', 'front', 'front', 'front', 'front'] as const
   render(<TurtleCastingResult record={{ ...base, input: { mode: 'rapid', faces, moving: 'not-applicable' }, chart: castRapidHexagram(faces) }} />)
-  expect(screen.getByRole('heading', { name: '本卦 复' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: '本卦 地雷复' })).toBeInTheDocument()
   expect(within(screen.getByRole('table')).getAllByRole('img').map((line) => line.getAttribute('aria-label'))).toEqual(['阴', '阴', '阴', '阴', '阴', '阳'])
   expect(screen.getByText('此法不取动爻')).toBeInTheDocument()
   expect(await screen.findByText(/反復其道，七日來復/)).toBeInTheDocument()
@@ -63,7 +63,7 @@ it('三枚法地雷复初爻动变坤，显示复卦、复初九和坤卦的原�
   const chart = castHexagram(values)
   render(<TurtleCastingResult record={{ ...base, input: { mode: 'values', values }, chart }} />)
   expect(screen.getByText('动爻 · 初爻')).toBeInTheDocument()
-  expect(screen.getByText(/变卦 坤 · 第 2 卦/)).toBeInTheDocument()
+  expect(screen.getByText(/变卦 坤为地 · 第 2 卦/)).toBeInTheDocument()
   expect(await screen.findByText(/反復其道，七日來復/)).toBeInTheDocument()
   expect(screen.getByText(/事情有回转之机/)).toBeInTheDocument()
   expect(screen.getByText(/不遠復，无祗悔/)).toBeInTheDocument()
@@ -98,7 +98,7 @@ it('地雷复初九、六三同动变谦，场景结合本卦和两条实际动�
   const values = [9, 8, 6, 8, 8, 8] as const
   render(<TurtleCastingResult record={{ ...base, input: { mode: 'values', values }, chart: castHexagram(values) }} />)
   expect(screen.getByText('动爻 · 初爻、三爻')).toBeInTheDocument()
-  expect(screen.getByText(/变卦 谦 · 第 15 卦/)).toBeInTheDocument()
+  expect(screen.getByText(/变卦 地山谦 · 第 15 卦/)).toBeInTheDocument()
   const detail = within(await screen.findByRole('region', { name: '本卦解读' }))
   expect(detail.getByText(/合看提示 · 初爻、三爻同时变化/)).toBeInTheDocument()
   expect(detail.getByText(/初爻由阳变阴，三爻由阴变阳/)).toBeInTheDocument()
@@ -136,4 +136,10 @@ it('六个动爻默认展开，卦图和复制按钮在独立正文滚动区外'
   fireEvent.scroll(body, { target: { scrollTop: 300 } })
   expect(screen.getByRole('table')).toBe(table)
   expect(screen.getByRole('button', { name: '复制解读提示词' })).toBe(button)
+})
+
+it('第 26 卦的结果标题使用山天大畜全名', () => {
+  const values = [7, 7, 7, 8, 8, 7] as const
+  render(<TurtleCastingResult record={{ ...base, input: { mode: 'values', values }, chart: castHexagram(values) }} />)
+  expect(screen.getByRole('heading', { name: '本卦 山天大畜' })).toBeInTheDocument()
 })

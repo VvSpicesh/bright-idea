@@ -1,4 +1,4 @@
-import { positions, type TurtleCastingRecord } from './casting'
+import { fullHexagramName, positions, type TurtleCastingRecord } from './casting'
 import zhouyi from './zhouyi.json'
 import readingNotes from './zhouyiReadingNotes.json'
 
@@ -39,7 +39,7 @@ export function buildTurtleReadingPrompt({ question, input, chart }: TurtleCasti
     mixed: '手动录入 · 三枚逐爻',
   }
   const format = (hexagram: typeof chart.original) =>
-    `${hexagram.name}（第 ${hexagram.number} 卦，上卦 ${hexagram.upper}，下卦 ${hexagram.lower}）`
+    `${fullHexagramName(hexagram)}（第 ${hexagram.number} 卦，上卦 ${hexagram.upper}，下卦 ${hexagram.lower}）`
   const moving = 'movingLines' in chart ? chart.movingLines : undefined
   const changed = 'changed' in chart ? chart.changed : null
   const lines = [

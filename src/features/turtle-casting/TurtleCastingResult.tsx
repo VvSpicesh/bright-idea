@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { type TurtleCastingRecord } from './casting'
+import { fullHexagramName, type TurtleCastingRecord } from './casting'
 import { YaoLine } from './YaoDiagram'
 
 const TurtleCastingReading = lazy(() => import('./TurtleCastingReading'))
@@ -10,10 +10,10 @@ export function TurtleCastingResult({ record, onBack, onReset }: { record: Turtl
   const changed = movingChart?.changed
   return <section className="turtle-result" aria-live="polite">
     <div className="result-panel turtle-result-chart">
-    <h2>本卦 {chart.original.name}</h2>
+    <h2>本卦 {fullHexagramName(chart.original)}</h2>
     <p>第 {chart.original.number} 卦 · 上卦 {chart.original.upper} · 下卦 {chart.original.lower}</p>
     <p>{movingChart ? (movingChart.movingLines.length ? `动爻 · ${movingChart.movingLines.join('、')}` : '无动爻') : '此法不取动爻'}</p>
-    {changed && <p>变卦 {changed.name} · 第 {changed.number} 卦 · 上卦 {changed.upper} · 下卦 {changed.lower}</p>}
+    {changed && <p>变卦 {fullHexagramName(changed)} · 第 {changed.number} 卦 · 上卦 {changed.upper} · 下卦 {changed.lower}</p>}
     <table>
       <thead><tr><th scope="col">爻位</th>{movingChart && <th scope="col">爻值</th>}<th scope="col">本卦</th>{movingChart && <th scope="col">动静</th>}{changed && <th scope="col">变卦</th>}</tr></thead>
       <tbody>{[...chart.lines].reverse().map((line) => <tr key={line.position} className={'moving' in line && line.moving ? 'turtle-moving-line' : undefined}>

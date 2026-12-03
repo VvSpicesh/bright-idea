@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type AnimationEventHandler, type FormEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { formatDateTimeLocal } from '../divination/methods'
-import { castHexagram, castRapidHexagram, coinMappings, coinsToLine, defaultCoinMapping, lineTraits, parseLineBatch, positions, rapidFaceIsYang, shakeCoins, shakeSixCoins, type CoinFace, type CoinToss, type LineValue, type TurtleCastingRecord } from './casting'
+import { castHexagram, castRapidHexagram, coinMappings, coinsToLine, defaultCoinMapping, fullHexagramName, lineTraits, parseLineBatch, positions, rapidFaceIsYang, shakeCoins, shakeSixCoins, type CoinFace, type CoinToss, type LineValue, type TurtleCastingRecord } from './casting'
 import { TurtleCastingResult } from './TurtleCastingResult'
 import { YaoLine } from './YaoDiagram'
 import './turtle-casting.css'
@@ -276,8 +276,8 @@ function CastingSession({ mode, visible, onGuide, controls, methodControl, entry
           {progress}
           <div className="turtle-preview-outcome">
           {immediateChart && <div className="turtle-immediate" role="status" aria-label="即时卦象">
-            <strong>本卦 {immediateChart.original.name}</strong>
-            {'changed' in immediateChart && immediateChart.changed && <span>变卦 {immediateChart.changed.name}</span>}
+            <strong>本卦 {fullHexagramName(immediateChart.original)}</strong>
+            {'changed' in immediateChart && immediateChart.changed && <span>变卦 {fullHexagramName(immediateChart.changed)}</span>}
           </div>}
           </div>
           </div>

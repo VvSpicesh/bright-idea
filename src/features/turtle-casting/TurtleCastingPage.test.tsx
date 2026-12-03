@@ -59,7 +59,7 @@ describe('龟壳摇卦交互', () => {
     const body = await screen.findByRole('region', { name: '解读正文' })
     expect(body.querySelectorAll('details')).toHaveLength(4)
     expect(body.querySelectorAll('details[open]')).toHaveLength(4)
-    const summary = within(body).getByText('复卦辞原文、逐句白话与卦象')
+    const summary = within(body).getByText('地雷复卦辞原文、逐句白话与卦象')
     fireEvent.click(summary)
     expect(summary.closest('details')).not.toHaveAttribute('open')
 
@@ -107,7 +107,7 @@ describe('龟壳摇卦交互', () => {
       expect(row).toHaveTextContent(String(values[index]))
     })
     fireEvent.click(button('排卦'))
-    expect(screen.getByRole('heading', { name: '本卦 未济' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '本卦 火水未济' })).toBeInTheDocument()
     const autoChart = screen.getByRole('table').textContent
     expect(screen.queryByRole('list', { name: '六爻进度' })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: '落定铜钱' })).not.toBeInTheDocument()
@@ -206,7 +206,7 @@ describe('龟壳摇卦交互', () => {
 
     expect(button('排卦')).toBeEnabled()
     expect(rows[5]).toHaveTextContent('上爻9 · 动')
-    expect(screen.getByRole('status', { name: '即时卦象' })).toHaveTextContent('本卦 未济变卦 归妹')
+    expect(screen.getByRole('status', { name: '即时卦象' })).toHaveTextContent('本卦 火水未济变卦 雷泽归妹')
     act(() => vi.runOnlyPendingTimers())
     expect(landed.getAllByText('背面')).toHaveLength(3)
   })
@@ -245,7 +245,7 @@ describe('龟壳摇卦交互', () => {
     expect(random).toHaveBeenCalledTimes(1)
     expect(random.mock.calls[0][0]).toHaveLength(6)
     expect(button('排卦')).toBeEnabled()
-    expect(screen.getByRole('status', { name: '即时卦象' })).toHaveTextContent('本卦 复')
+    expect(screen.getByRole('status', { name: '即时卦象' })).toHaveTextContent('本卦 地雷复')
     if (finish === '跳过动画') fireEvent.click(button('跳过动画'))
     else {
       // The third coin's synchronized endpoint is sufficient, even if the sixth event is missing.
@@ -259,7 +259,7 @@ describe('龟壳摇卦交互', () => {
     expect(landed.getByText('1 背面')).toBeInTheDocument()
     expect(landed.getByText('6 字面')).toBeInTheDocument()
     fireEvent.click(button('排卦'))
-    expect(screen.getByRole('heading', { name: '本卦 复' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '本卦 地雷复' })).toBeInTheDocument()
     expect(screen.getByText('第 24 卦 · 上卦 坤 · 下卦 震')).toBeInTheDocument()
     expect(screen.getByText('此法不取动爻')).toBeInTheDocument()
     expect(screen.queryByText('无动爻')).not.toBeInTheDocument()
@@ -281,7 +281,7 @@ describe('龟壳摇卦交互', () => {
     fireEvent.click(button('摇六枚铜钱'))
     if (finish === '跳过动画') fireEvent.click(button('跳过动画'))
     if (finish === '动画落定') endRoll(container.querySelector('.turtle-rolling .turtle-coin:nth-child(3)')!)
-    expect(screen.getByRole('status', { name: '即时卦象' })).toHaveTextContent('本卦 复')
+    expect(screen.getByRole('status', { name: '即时卦象' })).toHaveTextContent('本卦 地雷复')
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: '六爻进度' })).getAllByRole('img').map((line) => line.getAttribute('aria-label'))).toEqual(['阴', '阴', '阴', '阴', '阴', '阳'])
     expect(within(screen.getByRole('group', { name: '落定铜钱' })).getByText('1 背面')).toBeInTheDocument()
@@ -303,7 +303,7 @@ describe('龟壳摇卦交互', () => {
     document.addEventListener('animationend', observed, { once: true })
     try {
       endRoll(container.querySelector('.turtle-rolling .turtle-coin:nth-child(3)')!)
-      expect(observed).toHaveReturnedWith({ coins: 6, lines: 6, chart: '本卦 复' })
+      expect(observed).toHaveReturnedWith({ coins: 6, lines: 6, chart: '本卦 地雷复' })
     } finally {
       document.removeEventListener('animationend', observed)
       window.history.replaceState(null, '', previousUrl)
@@ -376,7 +376,7 @@ describe('龟壳摇卦交互', () => {
     fireEvent.click(button('摇六枚铜钱'))
     fireEvent.click(button('跳过动画'))
     fireEvent.click(button('排卦'))
-    expect(screen.getByRole('heading', { name: '本卦 复' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '本卦 地雷复' })).toBeInTheDocument()
     const autoLines = within(screen.getByRole('table')).getAllByRole('img').map((line) => line.getAttribute('aria-label'))
     fireEvent.click(button('返回起卦'))
     mode('rapid-manual')
@@ -384,7 +384,7 @@ describe('龟壳摇卦交互', () => {
       fireEvent.change(screen.getByLabelText(`第 ${coin} 枚`), { target: { value: coin === 1 ? 'back' : 'front' } })
     }
     fireEvent.click(button('排卦'))
-    expect(screen.getByRole('heading', { name: '本卦 复' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '本卦 地雷复' })).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getAllByRole('img').map((line) => line.getAttribute('aria-label'))).toEqual(autoLines)
     expect(screen.getByText('此法不取动爻')).toBeInTheDocument()
     expect(screen.queryByText(/变卦/)).not.toBeInTheDocument()
@@ -417,9 +417,9 @@ describe('龟壳摇卦交互', () => {
     positions.slice(2).forEach((position, index) => selectLine(position, String(values[index + 2])))
     expect(button('查看排盘')).toBeEnabled()
     fireEvent.click(button('查看排盘'))
-    expect(screen.getByRole('heading', { name: '本卦 未济' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '本卦 火水未济' })).toBeInTheDocument()
     expect(screen.getByText('动爻 · 初爻、上爻')).toBeInTheDocument()
-    expect(screen.getByText(/变卦 归妹/)).toBeInTheDocument()
+    expect(screen.getByText(/变卦 雷泽归妹/)).toBeInTheDocument()
     fireEvent.click(button('返回起卦'))
     manualLineMode('按铜钱面录入')
     expect(coinSide('初爻', 1, '字')).toHaveAttribute('aria-pressed', 'true')
@@ -446,7 +446,7 @@ describe('龟壳摇卦交互', () => {
     positions.forEach((position, index) => expect(within(screen.getByRole('group', { name: position })).getByRole('button', { name: String(values[index]), pressed: true })).toBeInTheDocument())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     fireEvent.click(button('查看排盘'))
-    expect(screen.getByRole('heading', { name: '本卦 未济' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '本卦 火水未济' })).toBeInTheDocument()
   })
 
   it('重置清空已提交的摇卦和装饰动画，减少动态效果时仅显示结果', () => {
