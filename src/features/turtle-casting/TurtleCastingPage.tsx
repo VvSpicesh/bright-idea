@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Animati
 import { flushSync } from 'react-dom'
 import { formatDateTimeLocal } from '../divination/methods'
 import { castHexagram, castRapidHexagram, coinMappings, coinsToLine, defaultCoinMapping, fullHexagramName, lineTraits, parseLineBatch, positions, rapidFaceIsYang, shakeCoins, shakeSixCoins, type CoinFace, type CoinToss, type LineValue, type TurtleCastingRecord, type TurtleCastingHistoryEntry } from './casting'
-import { TurtleCastingResult } from './TurtleCastingResult'
+import { TurtleCastingResult, type TurtleRuleChapter } from './TurtleCastingResult'
 import { YaoLine } from './YaoDiagram'
 import './turtle-casting.css'
 
@@ -23,7 +23,7 @@ const castingModes: readonly CastingMode[] = ['auto', 'rapid', 'mixed', 'rapid-m
 
 type SaveCastingRecord = (record: TurtleCastingHistoryEntry) => void
 
-export function TurtleCastingPage({ onGuide, onSave }: { onGuide: () => void; onSave?: SaveCastingRecord }) {
+export function TurtleCastingPage({ onGuide, onRuleGuide, onSave }: { onGuide: () => void; onRuleGuide?: (chapter: TurtleRuleChapter) => void; onSave?: SaveCastingRecord }) {
   const [entry, setEntry] = useState<'auto' | 'manual'>('auto')
   const [method, setMethod] = useState<'three' | 'six'>('three')
   const mode = method === 'six' ? (entry === 'auto' ? 'rapid' : 'rapid-manual') : entry === 'auto' ? 'auto' : 'mixed'
@@ -42,10 +42,10 @@ export function TurtleCastingPage({ onGuide, onSave }: { onGuide: () => void; on
     </fieldset>
   )
 
-  return castingModes.map((session) => <CastingSession key={session} mode={session} visible={session === mode} onGuide={onGuide} onSave={onSave} controls={controls} methodControl={methodControl} entry={entry} />)
+  return castingModes.map((session) => <CastingSession key={session} mode={session} visible={session === mode} onGuide={onGuide} onRuleGuide={onRuleGuide} onSave={onSave} controls={controls} methodControl={methodControl} entry={entry} />)
 }
 
-function CastingSession({ mode, visible, onGuide, onSave, controls, methodControl, entry }: { mode: CastingMode; visible: boolean; onGuide: () => void; onSave?: SaveCastingRecord; controls: ReactNode; methodControl: ReactNode; entry: 'auto' | 'manual' }) {
+function CastingSession({ mode, visible, onGuide, onRuleGuide, onSave, controls, methodControl, entry }: { mode: CastingMode; visible: boolean; onGuide: () => void; onRuleGuide?: (chapter: TurtleRuleChapter) => void; onSave?: SaveCastingRecord; controls: ReactNode; methodControl: ReactNode; entry: 'auto' | 'manual' }) {
   const manual = mode === 'mixed'
   const manualRapid = mode === 'rapid-manual'
   const rapid = mode === 'rapid' || manualRapid
@@ -66,6 +66,7 @@ function CastingSession({ mode, visible, onGuide, onSave, controls, methodContro
   })
   const [reduceMotion, setReduceMotion] = useState(false)
   const [record, setRecord] = useState<TurtleCastingRecord>()
+  const savedResult = useRef<TurtleCastingHistoryEntry>(undefined)
   const shakeId = useRef(0)
   const run = useRef<Pick<TurtleCastingHistoryEntry, 'id' | 'savedAt'> | undefined>(undefined)
   const lastEntry = entries.at(-1)
@@ -78,9 +79,6 @@ function CastingSession({ mode, visible, onGuide, onSave, controls, methodContro
   const prepared = revealed?.mappingKey === mappingKey ? revealed : undefined
   const immediateChart = prepared?.chart ?? (completed && mode === 'auto' ? castHexagram(entries.map(lineValue)) : undefined)
 
-  const traceEnabled = new URLSearchParams(window.location.search).get('turtleTiming') === '1'
-  const traceOutput = useRef<HTMLPreElement>(null)
-  const traceLines = useRef<string[]>([])
   const traceMarks = useRef<string[]>([])
   const trace = useCallback((id: number, stage: string) => {
     const label = `turtle ${mode} #${id} · ${stage}`
@@ -90,11 +88,7 @@ function CastingSession({ mode, visible, onGuide, onSave, controls, methodContro
       const expired = traceMarks.current.shift()
       if (expired) performance.clearMarks?.(expired)
     }
-    if (!traceEnabled) return
-    const line = `[${mode} #${id}] ${performance.now().toFixed(2)} ms · ${stage}`
-    traceLines.current = [...traceLines.current.slice(-59), line]
-    if (traceOutput.current) traceOutput.current.textContent = traceLines.current.join('\n')
-  }, [mode, traceEnabled])
+  }, [mode])
 
   useLayoutEffect(() => {
     if (visible && activeShake) trace(activeShake.id, '动画 DOM 已挂载')
@@ -118,6 +112,7 @@ function CastingSession({ mode, visible, onGuide, onSave, controls, methodContro
 
   function reset() {
     run.current = undefined
+    savedResult.current = undefined
     setCasting({ entries: [], activeShake: null })
     setManualValues(positions.map(() => undefined))
     setManualCoinRows(positions.map(() => emptyCoins))
@@ -205,14 +200,25 @@ function CastingSession({ mode, visible, onGuide, onSave, controls, methodContro
         savedAt: new Date().toISOString(),
       }
     }
-    setRecord(next)
-    onSave?.({ ...next, ...run.current })
+    const previous = savedResult.current
+    const unchanged = previous?.id === run.current.id && previous.question === next.question &&
+      previous.castAt === next.castAt && JSON.stringify(previous.chart) === JSON.stringify(next.chart)
+    const entry = { ...next, ...run.current, useSpirit: unchanged ? previous.useSpirit : undefined }
+    savedResult.current = entry
+    setRecord(entry)
+    onSave?.(entry)
   }
 
   if (!visible) return null
   if (record) return (
     <div className="turtle-layout">
-      <TurtleCastingResult record={record} onBack={() => setRecord(undefined)} onReset={reset} />
+      <TurtleCastingResult record={record} onRuleGuide={onRuleGuide} onUseSpirit={(useSpirit) => {
+        if (!savedResult.current) return
+        const next = { ...savedResult.current, useSpirit }
+        savedResult.current = next
+        setRecord(next)
+        onSave?.(next)
+      }} onBack={() => setRecord(undefined)} onReset={reset} />
     </div>
   )
 
@@ -354,7 +360,6 @@ function CastingSession({ mode, visible, onGuide, onSave, controls, methodContro
         <button className="secondary-button" type="button" onClick={reset} disabled={!completed && !entries.length && !manualFaces.some(Boolean) && !manualValues.some(Boolean) && !manualCoinRows.some((faces) => faces.some(Boolean)) && !batch}>{rapid ? '重新起卦' : '重置六爻'}</button>
         </div>
       </form>
-      {traceEnabled && <details className="content-panel"><summary>龟壳摇卦计时</summary><pre className="turtle-timing" ref={traceOutput} /></details>}
     </div>
   )
 }

@@ -21,6 +21,7 @@ import { createRecordSnapshot } from '../features/history/snapshot'
 import { deleteRecord, updateRecord } from '../features/history/records'
 import { loadRecords, saveHistory, saveRecordOnce, saveTurtleRecord, type LoadRecordsResult } from '../features/history/storage'
 import type { DivinationRecord, HistoryRecords } from '../features/history/types'
+import type { TurtleRuleChapter } from '../features/turtle-casting/TurtleCastingResult'
 import type { TurtleCastingHistoryEntry } from '../features/turtle-casting/casting'
 
 type CastingSection = '小六壬' | '龟壳摇卦'
@@ -60,7 +61,7 @@ export function App() {
   const [activeSection, setActiveSection] = useState<Section>(() => guideFromHash() ? '解说' : '小六壬')
   const [castingSection, setCastingSection] = useState<CastingSection>('小六壬')
   const [guideTab, setGuideTab] = useState<GuideTab>(() => guideFromHash() ?? '小六壬')
-  const [guideReturn, setGuideReturn] = useState<CastingSection>()
+  const [guideReturn, setGuideReturn] = useState<CastingSection | '记录'>()
 
   useEffect(() => {
     function openLinkedGuide() {
@@ -81,11 +82,12 @@ export function App() {
     setActiveSection(section)
   }
 
-  function openCastingGuide(section: CastingSection) {
+  function openCastingGuide(section: CastingSection | '记录', chapter?: TurtleRuleChapter) {
     clearGuideHash()
     setGuideReturn(section)
-    const isTurtle = section === '龟壳摇卦'
-    if (!isTurtle) window.history.replaceState(window.history.state, '', '#rules')
+    const isTurtle = section !== '小六壬'
+    if (chapter) window.history.replaceState(window.history.state, '', `#liuyao-${chapter}`)
+    else if (!isTurtle) window.history.replaceState(window.history.state, '', '#rules')
     setGuideTab(isTurtle ? '六爻' : '小六壬')
     setActiveSection('解说')
     if (isTurtle) window.scrollTo(0, 0)
@@ -217,26 +219,7 @@ export function App() {
     }
   }
 
-  const renderNavigationPage = () => {
-    if (activeSection === '龟壳摇卦' || activeSection === '解说') return <>
-      <div className="turtle-host" hidden={activeSection !== '龟壳摇卦'}><TurtleCastingPage onSave={saveTurtleHistory} onGuide={() => openCastingGuide('龟壳摇卦')} /></div>
-      {activeSection === '解说' && <>
-        <div className="page-heading">
-          <h1 className="guide-title">解说</h1>
-          {guideReturn && <button type="button" className="secondary-button" onClick={() => { navigate(guideReturn); window.scrollTo(0, 0) }}>{guideReturn === '龟壳摇卦' ? '返回摇卦' : '返回起课'}</button>}
-        </div>
-        <div className="mode-tabs" role="tablist" aria-label="解说分类">
-          {guideTabs.map((tab) => <button key={tab} type="button" role="tab" id={`guide-tab-${tab}`} aria-selected={guideTab === tab} aria-controls="guide-content" className={guideTab === tab ? 'mode-tab is-active' : 'mode-tab'} onClick={() => {
-            if (tab === guideTab) return
-            clearGuideHash()
-            setGuideTab(tab)
-          }}>{tab}</button>)}
-        </div>
-        <div role="tabpanel" id="guide-content" aria-labelledby={`guide-tab-${guideTab}`}>
-          {guideTab === '六爻' ? <SixLinesGuide /> : <RulesPage />}
-        </div>
-      </>}
-    </>
+  const renderRecordsPage = () => {
     const replaceRecords = (history: HistoryRecords, message: string) => {
       try {
         saveHistory(history)
@@ -260,11 +243,34 @@ export function App() {
       publishResult(nextResult, source)
       navigate('小六壬')
     }
-    if (activeSection === '记录') return <RecordsPage records={recordState.records} turtleRecords={recordState.turtleRecords}
+    return <RecordsPage records={recordState.records} turtleRecords={recordState.turtleRecords}
       notice={recordState.error || recordState.message} onReplace={replaceRecords}
       onUpdate={(id, patch) => replaceRecords({ ...recordState, records: updateRecord(recordState.records, id, patch) }, '复盘已保存。')}
       onDelete={(id) => replaceRecords({ ...recordState, records: deleteRecord(recordState.records, id) }, '记录已删除。')}
-      onClear={() => replaceRecords({ records: [], turtleRecords: [] }, '全部记录已清空。')} onRerun={rerunRecord} />
+      onClear={() => replaceRecords({ records: [], turtleRecords: [] }, '全部记录已清空。')} onRerun={rerunRecord} onSaveTurtle={saveTurtleHistory} onRuleGuide={(chapter) => openCastingGuide('记录', chapter)} />
+  }
+
+  const renderCastingPage = () => {
+    if (activeSection === '龟壳摇卦' || activeSection === '解说') return <>
+      <div className="turtle-host" hidden={activeSection !== '龟壳摇卦'}><TurtleCastingPage onSave={saveTurtleHistory} onGuide={() => openCastingGuide('龟壳摇卦')} onRuleGuide={(chapter) => openCastingGuide('龟壳摇卦', chapter)} /></div>
+      {activeSection === '解说' && <>
+        <div className="page-heading">
+          <h1 className="guide-title">解说</h1>
+          {guideReturn && <button type="button" className="secondary-button" onClick={() => { navigate(guideReturn); window.scrollTo(0, 0) }}>{guideReturn === '记录' ? '返回历史详情' : guideReturn === '龟壳摇卦' ? '返回摇卦' : '返回起课'}</button>}
+        </div>
+        <div className="mode-tabs" role="tablist" aria-label="解说分类">
+          {guideTabs.map((tab) => <button key={tab} type="button" role="tab" id={`guide-tab-${tab}`} aria-selected={guideTab === tab} aria-controls="guide-content" className={guideTab === tab ? 'mode-tab is-active' : 'mode-tab'} onClick={() => {
+            if (tab === guideTab) return
+            clearGuideHash()
+            setGuideTab(tab)
+          }}>{tab}</button>)}
+        </div>
+        <div role="tabpanel" id="guide-content" aria-labelledby={`guide-tab-${guideTab}`}>
+          {guideTab === '六爻' ? <SixLinesGuide /> : <RulesPage />}
+        </div>
+      </>}
+    </>
+    if (activeSection === '记录') return null
     const heading = <div className="page-heading"><h1 className="module-title">小六壬掌诀</h1><a className="text-button compact-button turtle-guide-link" href="#rules" onClick={(event) => { event.preventDefault(); openCastingGuide('小六壬') }}>解说</a></div>
     return result ? <ResultView heading={heading} result={result} question={question} source={resultSource!} onBack={resetToForm} onRandomize={changeRandomSet} /> : <DivinationForm heading={heading}
       ruleSystem={ruleSystem} setRuleSystem={setRuleSystem} question={question} setQuestion={setQuestion}
@@ -286,7 +292,10 @@ export function App() {
 
         {recordState.error && activeSection !== '记录' && <p className="global-record-notice" role="alert">{recordState.error}</p>}
 
-        {renderNavigationPage()}
+        {(activeSection === '记录' || guideReturn === '记录') && <div hidden={activeSection !== '记录'}>
+          {renderRecordsPage()}
+        </div>}
+        {renderCastingPage()}
       </main>
 
       <nav className="bottom-nav" aria-label="主要导航">

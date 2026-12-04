@@ -1,3 +1,5 @@
+import type { UseSpiritChoice } from './naJia'
+
 export type LineValue = 6 | 7 | 8 | 9
 export type CoinFace = 'front' | 'back'
 type CoinMapping = { front: 2; back: 3 } | { front: 3; back: 2 }
@@ -132,17 +134,23 @@ export interface TurtleCastingRecord {
   version: 1
   kind: 'turtle-casting'
   question: string
-  castAt: string
-  timeZone: string
+  castAt?: string
+  timeZone?: string
   input: { mode: 'values'; values: readonly LineValue[] }
     | { mode: 'mixed'; mapping: CoinMapping; lines: readonly (LineValue | CoinToss)[] }
     | { mode: 'coins' | 'auto'; mapping: CoinMapping; tosses: readonly CoinToss[] }
     | { mode: 'rapid' | 'rapid-manual'; faces: readonly CoinFace[]; moving: 'not-applicable' }
   chart: ReturnType<typeof castHexagram> | ReturnType<typeof castRapidHexagram>
+  useSpirit?: UseSpiritChoice
   interpretation?: { text: string }
 }
 
 export type TurtleCastingHistoryEntry = TurtleCastingRecord & { id: string; savedAt: string }
+
+export function turtleRecordTimestamp({ castAt, savedAt }: TurtleCastingHistoryEntry) {
+  const timestamp = Date.parse(castAt ?? '')
+  return Number.isFinite(timestamp) ? timestamp : Date.parse(savedAt)
+}
 
 export const turtleMethodLabels: Record<TurtleCastingRecord['input']['mode'], string> = {
   auto: '自动摇卦 · 三枚逐爻',
@@ -155,7 +163,9 @@ export const turtleMethodLabels: Record<TurtleCastingRecord['input']['mode'], st
 
 export function formatTurtleRecordTime({ castAt, timeZone }: TurtleCastingRecord) {
   const options = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false } as const
-  const date = new Date(castAt)
+  const date = new Date(castAt ?? '')
+  if (!Number.isFinite(date.getTime())) return '起卦时间未记录'
+  if (!timeZone) return new Intl.DateTimeFormat('zh-CN', { ...options, timeZone: 'UTC' }).format(date) + ' UTC'
   try {
     return new Intl.DateTimeFormat('zh-CN', { ...options, timeZone }).format(date)
   } catch {

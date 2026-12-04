@@ -59,7 +59,7 @@ describe('龟壳摇卦交互', () => {
     const body = await screen.findByRole('region', { name: '解读正文' })
     expect(body.querySelectorAll('details')).toHaveLength(4)
     expect(body.querySelectorAll('details[open]')).toHaveLength(4)
-    const summary = within(body).getByText('地雷复卦辞原文、逐句白话与卦象')
+    const summary = within(body).getByText('地雷复逐句白话与卦象')
     fireEvent.click(summary)
     expect(summary.closest('details')).not.toHaveAttribute('open')
 
@@ -304,6 +304,7 @@ describe('龟壳摇卦交互', () => {
     try {
       endRoll(container.querySelector('.turtle-rolling .turtle-coin:nth-child(3)')!)
       expect(observed).toHaveReturnedWith({ coins: 6, lines: 6, chart: '本卦 地雷复' })
+      expect(screen.queryByText('龟壳摇卦计时')).not.toBeInTheDocument()
     } finally {
       document.removeEventListener('animationend', observed)
       window.history.replaceState(null, '', previousUrl)

@@ -3,8 +3,8 @@ import { exportRecordsJson, importRecordBackup, mergeHistory } from '../features
 import { emptyRecordFilters, filterRecords, methodLabels, type RecordFilters } from '../features/history/records'
 import { verificationStatuses, type DivinationRecord, type HistoryRecords, type VerificationStatus } from '../features/history/types'
 
-import { formatTurtleRecordTime, fullHexagramName, turtleMethodLabels, type TurtleCastingHistoryEntry } from '../features/turtle-casting/casting'
-import { TurtleCastingResult } from '../features/turtle-casting/TurtleCastingResult'
+import { formatTurtleRecordTime, fullHexagramName, turtleMethodLabels, turtleRecordTimestamp, type TurtleCastingHistoryEntry } from '../features/turtle-casting/casting'
+import { TurtleCastingResult, type TurtleRuleChapter } from '../features/turtle-casting/TurtleCastingResult'
 
 type HistoryItem =
   | { kind: 'small'; record: DivinationRecord; timestamp: number }
@@ -15,7 +15,7 @@ function smallCastTimestamp(record: DivinationRecord): number {
   return Number.isFinite(entered) ? entered : Date.parse(record.createdAt)
 }
 
-export function RecordsPage({ records, turtleRecords, notice, onReplace, onUpdate, onDelete, onClear, onRerun }: {
+export function RecordsPage({ records, turtleRecords, notice, onReplace, onUpdate, onDelete, onClear, onRerun, onSaveTurtle, onRuleGuide }: {
   records: readonly DivinationRecord[]
   turtleRecords: readonly TurtleCastingHistoryEntry[]
   notice?: string
@@ -24,6 +24,8 @@ export function RecordsPage({ records, turtleRecords, notice, onReplace, onUpdat
   onDelete: (id: string) => void
   onClear: () => void
   onRerun: (record: DivinationRecord) => void
+  onSaveTurtle: (record: TurtleCastingHistoryEntry) => void
+  onRuleGuide: (chapter: TurtleRuleChapter) => void
 }) {
   const [filters, setFilters] = useState<RecordFilters>(emptyRecordFilters)
   const [kind, setKind] = useState<'all' | 'small' | 'turtle'>('all')
@@ -39,7 +41,7 @@ export function RecordsPage({ records, turtleRecords, notice, onReplace, onUpdat
       ...(kind !== 'turtle' ? filterRecords(records, filters).map((record) => ({ kind: 'small' as const, record, timestamp: smallCastTimestamp(record) })) : []),
       ...(kind !== 'small' ? turtleRecords
         .filter((record) => !query || `${record.question} ${fullHexagramName(record.chart.original)}`.toLocaleLowerCase().includes(query))
-        .map((record) => ({ kind: 'turtle' as const, record, timestamp: Date.parse(record.castAt) })) : []),
+        .map((record) => ({ kind: 'turtle' as const, record, timestamp: turtleRecordTimestamp(record) })) : []),
     ]
     return latest.sort((left, right) => right.timestamp - left.timestamp)
   }, [records, turtleRecords, filters, kind])
@@ -68,7 +70,8 @@ export function RecordsPage({ records, turtleRecords, notice, onReplace, onUpdat
     }
   }
 
-  if (selectedTurtle) return <TurtleCastingResult record={selectedTurtle} backLabel="返回列表"
+  if (selectedTurtle) return <TurtleCastingResult record={selectedTurtle} backLabel="返回列表" onRuleGuide={onRuleGuide}
+    onUseSpirit={(useSpirit) => onSaveTurtle({ ...selectedTurtle, useSpirit })}
     onBack={() => setSelection(null)} onDelete={() => {
       if (window.confirm('确认删除这条记录？删除后无法恢复。') && onReplace({
         records, turtleRecords: turtleRecords.filter((record) => record.id !== selectedTurtle.id),

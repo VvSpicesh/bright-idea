@@ -1,5 +1,5 @@
 import { isTurtleCastingHistoryEntry } from './turtleHistory'
-import type { TurtleCastingHistoryEntry } from '../turtle-casting/casting'
+import { turtleRecordTimestamp, type TurtleCastingHistoryEntry } from '../turtle-casting/casting'
 import { RECORD_SCHEMA_VERSION, RECORD_STORAGE_KEY, type DivinationRecord, type HistoryRecords, type RecordEnvelope } from './types'
 
 export interface LoadRecordsResult {
@@ -111,7 +111,7 @@ export function loadRecords(storage: Storage = localStorage): LoadRecordsResult 
     const envelope = parseRecordEnvelope(JSON.parse(raw) as unknown)
     return {
       records: [...envelope.records].sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
-      turtleRecords: [...(envelope.turtleRecords ?? [])].sort((left, right) => Date.parse(right.castAt) - Date.parse(left.castAt)),
+      turtleRecords: [...(envelope.turtleRecords ?? [])].sort((left, right) => turtleRecordTimestamp(right) - turtleRecordTimestamp(left)),
     }
   } catch {
     return { records: [], turtleRecords: [], error: '本地记录数据已损坏，暂未读取。你可以导入有效备份恢复；现有损坏数据不会自动删除。' }

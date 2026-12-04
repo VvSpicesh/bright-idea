@@ -1,15 +1,23 @@
 import { YaoDiagram } from './YaoDiagram'
 import { useEffect, useState } from 'react'
-import { coinMappings, defaultCoinMapping, hexagramCatalog, positions, trigramPatterns, lineTraits, type LineValue } from './casting'
+import { coinMappings, defaultCoinMapping, hexagramCatalog, positions, trigramPatterns } from './casting'
+import { AdvancedChartRules, chartRuleContent, GuideChartExample } from './ChartRules'
+
+const source = 'https://www.shidianguji.com/zh/book/SDZJ0627/chapter/1lctz66s4vhui'
 
 const sections = [
   ['basics', '基础知识'],
   ['coins', '铜钱规则'],
   ['trigrams', '八卦'],
   ['hexagrams', '六十四卦'],
+  ['classics', '卦辞与爻辞'],
+  ['chart-rules', '排盘规则'],
   ['changes', '本卦与变卦'],
   ['moving', '动爻'],
-  ['classics', '卦辞与爻辞'],
+  ['najia', '纳甲'],
+  ['palace', '八宫与世应'],
+  ['kin', '六亲'],
+  ['yongshen', '用神取法'],
   ['advanced', '进阶规则'],
 ] as const
 const sectionId = (key: string) => `liuyao-${key}`
@@ -41,7 +49,9 @@ export function SixLinesGuide() {
     }
   }, [])
 
+  const rules = chartRuleContent()
   const content = {
+    'chart-rules': <GuideChartExample />,
     basics: <p>每一爻为阴或阳。六爻自下而上排列为{positions.join('、')}。起卦时间和所问事项随结果记录，卦象由六次结果决定。</p>,
     coins: <><p>每摇一次取三枚铜钱，三个分值相加得到一爻。两种计分方式可在摇卦页面切换。</p><p>六枚速起可一次摇六枚，也可手动录入六枚币面。按编号 1 至 6 对应初爻至上爻。字面固定为阴，背面固定为阳，此法不取动爻。</p><ul>{Object.entries(coinMappings).map(([key, mapping]) => <li key={key}>字面 {mapping.front}、背面 {mapping.back}{key === defaultCoinMapping && '（默认）'}</li>)}</ul></>,
     trigrams: <><p>每个经卦由三爻组成，阳爻为整线，阴爻为断线。图中最下方为第一爻。</p>
@@ -61,15 +71,27 @@ export function SixLinesGuide() {
         </li>
       ))}</ol>
     </>,
-    changes: <p>本卦取六爻原有阴阳。变卦将全部动爻的阴阳反转，保留静爻，再按上下卦查表。无动爻时只显示本卦。</p>,
-    moving: <ul>{([6, 7, 8, 9] as const).map((value: LineValue) => {
-      const { yang, moving } = lineTraits(value)
-      const yinYang = yang ? '阳' : '阴'
-      return <li key={value}>{value} · {moving ? '老' : '少'}{yinYang} · {moving ? `动，变${yang ? '阴' : '阳'}` : '静'}</li>
-    })}</ul>,
+    changes: rules.changes,
+    moving: rules.moving,
     classics: <><p>卦辞对应整卦，爻辞对应具体爻位。站内解读收录六十四卦经文及本站白话，按实际动爻查看对应原文。</p><p>经文采用中國哲學書電子化計劃数字版。<a href="https://ctext.org/book-of-changes/zh" target="_blank" rel="noreferrer">《周易》原典</a></p></>,
-    advanced: <p>纳甲、六亲、世应和用神待后续实现。Phase A 排盘范围为阴阳、动静、上下卦、本卦和变卦。</p>,
+    najia: rules.najia,
+    palace: rules.palace,
+    kin: rules.kin,
+    yongshen: <>{rules.yongshen}
+      <h3>三枚逐爻示例</h3>
+      <p>问合同进度，依次录入 7、7、7、9、7、7，得乾为天，乾宫金。初到上依次为甲子水子孙、甲寅木妻财、甲辰土父母（应）、壬午火官鬼（动）、壬申金兄弟、壬戌土父母（世）。四爻动变风天小畜，化辛未土父母。合同可取父母，三爻和上爻均为本卦候选，可按所问对象确认其中一爻或只确认类别。</p>
+      <h3>六枚速起示例</h3>
+      <p>背、字、字、字、字、字得地雷复，坤宫土，一世。初到上依次为庚子水妻财（世）、庚寅木官鬼、庚辰土兄弟、癸丑土兄弟（应）、癸亥水妻财、癸酉金子孙。问回款可取妻财，候选为初爻和五爻。此法不取动爻。</p>
+      <h3>六枚速起风天小畜：从卦义到用神</h3>
+      <p>由初至上为背、背、背、字、背、背。普通卦义聚焦先做小规模积累，并核对支持是否足以继续。问回款时，所问对象是应收财款，取妻财；三爻甲辰土和四爻辛未土同属妻财。三爻在下卦末位，无世应，可核对己方交付及请款材料。四爻在上卦起点，为应，可核对对方的验收、付款权限和安排。世应帮助区分双方，六枚法动静不适用。这些线索用来核对现实条件，旺衰、吉凶及应期另需依据。</p>
+      <p><a href={source}>《增删卜易》卷一〈用神章〉及〈用神元神忌神仇神章〉乾变小畜例</a></p></>,
+    advanced: <AdvancedChartRules />,
   }
+
+  const rulesStart = sections.findIndex(([key]) => key === 'chart-rules')
+  const rulesEnd = sections.findIndex(([key]) => key === 'yongshen')
+  const renderSection = ([key, title]: (typeof sections)[number]) =>
+    <section key={key} id={sectionId(key)} tabIndex={-1} className="rules-section"><h2>{title}</h2>{content[key]}</section>
 
   return <section className="content-panel rules-page turtle-guide" aria-labelledby="liuyao-title">
     <div className="page-heading"><h2 id="liuyao-title">六爻解说</h2></div>
@@ -89,7 +111,15 @@ export function SixLinesGuide() {
           </div>
         </nav>
       </aside>
-      <div className="rules-content">{sections.map(([key, title]) => <section key={key} id={sectionId(key)} tabIndex={-1} className="rules-section"><h2>{title}</h2>{content[key]}</section>)}</div>
+      <div className="rules-content">
+        {sections.slice(0, rulesStart).map(renderSection)}
+        <section id={sectionId('chart-rules')} tabIndex={-1} className="rules-section">
+          <h2>排盘规则</h2>
+          {content['chart-rules']}
+          {sections.slice(rulesStart + 1, rulesEnd).map(renderSection)}
+        </section>
+        {sections.slice(rulesEnd).map(renderSection)}
+      </div>
     </div>
   </section>
 }

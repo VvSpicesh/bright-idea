@@ -1,5 +1,7 @@
 import { isLineValue, positions, type TurtleCastingHistoryEntry } from '../turtle-casting/casting'
 
+import { buildNaJia, findUseSpiritOptions, kinRelations } from '../turtle-casting/naJia'
+
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
 const isDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
 const isFace = (value: unknown) => value === 'front' || value === 'back'
@@ -52,10 +54,17 @@ function isChart(value: Record<string, unknown>, rapid: boolean) {
 
 export function isTurtleCastingHistoryEntry(value: unknown): value is TurtleCastingHistoryEntry {
   if (!isObject(value) || value.kind !== 'turtle-casting' || value.version !== 1
-    || typeof value.id !== 'string' || !value.id || !isDate(value.savedAt) || !isDate(value.castAt)
-    || typeof value.question !== 'string' || typeof value.timeZone !== 'string' || !value.timeZone
+    || typeof value.id !== 'string' || !value.id || !isDate(value.savedAt) || (value.castAt !== undefined && typeof value.castAt !== 'string')
+    || typeof value.question !== 'string' || (value.timeZone !== undefined && typeof value.timeZone !== 'string')
     || !isObject(value.input) || !isInput(value.input) || !isObject(value.chart)) return false
-  const keys = ['kind', 'version', 'id', 'savedAt', 'castAt', 'question', 'timeZone', 'input', 'chart', 'interpretation']
-  return Object.keys(value).every((key) => keys.includes(key))
-    && isChart(value.chart, value.input.mode === 'rapid' || value.input.mode === 'rapid-manual')
+  const keys = ['kind', 'version', 'id', 'savedAt', 'castAt', 'question', 'timeZone', 'input', 'chart', 'interpretation', 'useSpirit']
+  if (!Object.keys(value).every((key) => keys.includes(key))
+    || !isChart(value.chart, value.input.mode === 'rapid' || value.input.mode === 'rapid-manual')) return false
+  const choice = value.useSpirit
+  if (choice === undefined) return true
+  if (!isObject(choice) || !Object.keys(choice).every((key) => key === 'kin' || key === 'position')) return false
+  const kin = kinRelations.find(([kin]) => kin === choice.kin)?.[0]
+  return !!kin && (choice.position === undefined || findUseSpiritOptions(
+    buildNaJia(value.chart as TurtleCastingHistoryEntry['chart']), kin,
+  ).some(({ position }) => position === choice.position))
 }
