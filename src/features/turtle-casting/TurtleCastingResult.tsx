@@ -9,7 +9,7 @@ const TurtleCastingReading = lazy(() => import('./TurtleCastingReading'))
 
 export type TurtleRuleChapter = 'chart-rules' | 'yongshen'
 
-export function TurtleCastingResult({ record, onBack, onReset, onDelete, onUseSpirit, onRuleGuide, backLabel = '返回起卦' }: { record: TurtleCastingRecord; onBack?: () => void; onReset?: () => void; onDelete?: () => void; onUseSpirit?: (choice: UseSpiritChoice) => void; onRuleGuide?: (chapter: TurtleRuleChapter) => void; backLabel?: string }) {
+export function TurtleCastingResult({ record, onBack, onReset, editUseSpirit, onUseSpirit, onRuleGuide, backLabel = '返回起卦' }: { record: TurtleCastingRecord; onBack?: () => void; onReset?: () => void; editUseSpirit?: boolean; onUseSpirit?: (choice: UseSpiritChoice) => void; onRuleGuide?: (chapter: TurtleRuleChapter) => void; backLabel?: string }) {
   const movingId = useId()
   const [jump, setJump] = useState<{ position: (typeof positions)[number] }>()
   const { chart } = record
@@ -44,14 +44,14 @@ export function TurtleCastingResult({ record, onBack, onReset, onDelete, onUseSp
     {onRuleGuide && <button type="button" className="text-button compact-button" onClick={() => onRuleGuide('chart-rules')}>排盘规则</button>}
     </div>
     <p className="data-note turtle-result-time">起卦时间 · {formatTurtleRecordTime(record)}{record.timeZone && `（${record.timeZone}）`}</p>
-    {(onBack || onReset || onDelete) && <div className="turtle-result-actions">
+    {(onBack || onReset) && <div className="turtle-result-actions">
       {onBack && <button type="button" className="secondary-button turtle-result-secondary" onClick={onBack}>{backLabel}</button>}
       {onReset && <button type="button" className="secondary-button" onClick={onReset}>重新起卦</button>}
-      {onDelete && <button type="button" className="secondary-button" onClick={onDelete}>删除此记录</button>}
+
     </div>}
     </div>
     <Suspense fallback={<p className="result-panel turtle-reading-loading" role="status">正在加载详细解读…</p>}>
-      <TurtleCastingReading key={`${record.castAt}:${record.question}:${chart.original.number}:${movingChart?.movingLines.join(',') ?? 'rapid'}`} record={record} movingId={movingId} jump={jump} useSpiritPanel={<UseSpirit record={record} layout={layout} onConfirm={onUseSpirit} onGuide={onRuleGuide && (() => onRuleGuide('yongshen'))} />} />
+      <TurtleCastingReading key={`${record.castAt}:${record.question}:${chart.original.number}:${movingChart?.movingLines.join(',') ?? 'rapid'}`} record={record} movingId={movingId} jump={jump} useSpiritPanel={<UseSpirit autoFocus={editUseSpirit} record={record} layout={layout} onConfirm={onUseSpirit} onGuide={onRuleGuide && (() => onRuleGuide('yongshen'))} />} />
     </Suspense>
   </section>
 }

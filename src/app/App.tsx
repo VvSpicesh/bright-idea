@@ -13,19 +13,21 @@ import { detectInterpretationDirection, type InterpretationDirection } from '../
 import { LocalGeminiInterpretation } from '../components/LocalGeminiInterpretation'
 import { SixLinesGuide } from '../features/turtle-casting/SixLinesGuide'
 import { TurtleCastingPage } from '../features/turtle-casting/TurtleCastingPage'
+import { DreamPage } from '../features/dream/DreamPage'
+import type { DreamRecord } from '../features/dream/dreamReading'
 import { RecordsPage } from '../components/RecordsPage'
 import { RulesPage } from '../components/RulesPage'
 import { SIX_RULE_SECTIONS } from '../components/sixRuleSections'
 import { NINE_RULE_SECTIONS } from '../components/nineRuleSections'
 import { createRecordSnapshot } from '../features/history/snapshot'
-import { deleteRecord, updateRecord } from '../features/history/records'
-import { loadRecords, saveHistory, saveRecordOnce, saveTurtleRecord, type LoadRecordsResult } from '../features/history/storage'
+import { updateRecord } from '../features/history/records'
+import { loadRecords, saveDreamRecord, saveHistory, saveRecordOnce, saveTurtleRecord, type LoadRecordsResult } from '../features/history/storage'
 import type { DivinationRecord, HistoryRecords } from '../features/history/types'
 import type { TurtleRuleChapter } from '../features/turtle-casting/TurtleCastingResult'
 import type { TurtleCastingHistoryEntry } from '../features/turtle-casting/casting'
 
 type CastingSection = '小六壬' | '龟壳摇卦'
-type Section = CastingSection | '记录' | '解说'
+type Section = CastingSection | '解梦' | '记录' | '解说'
 
 const guideTabs = ['小六壬', '六爻'] as const
 type GuideTab = (typeof guideTabs)[number]
@@ -51,7 +53,7 @@ type ResultSource =
   | { method: 'random' }
   | { method: 'time'; values: TimeDivinationValues }
 
-const sections: Section[] = ['小六壬', '龟壳摇卦', '记录', '解说']
+const sections: Section[] = ['小六壬', '龟壳摇卦', '解梦', '记录', '解说']
 
 function createUniqueId(prefix: string): string {
   return `${prefix}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`
@@ -219,11 +221,21 @@ export function App() {
     }
   }
 
+  function saveDream(record: DreamRecord) {
+    try {
+      setRecordState(saveDreamRecord(record))
+      return true
+    } catch (error) {
+      setRecordState((current) => ({ ...current, error: error instanceof Error ? error.message : '梦境保存失败。' }))
+      return false
+    }
+  }
+
   const renderRecordsPage = () => {
     const replaceRecords = (history: HistoryRecords, message: string) => {
       try {
         saveHistory(history)
-        setRecordState({ records: [...history.records], turtleRecords: [...history.turtleRecords], message })
+        setRecordState({ records: [...history.records], turtleRecords: [...history.turtleRecords], dreamRecords: [...history.dreamRecords], message })
         return true
       } catch (error) {
         setRecordState((current) => ({ ...current, error: error instanceof Error ? error.message : '记录保存失败。' }))
@@ -243,11 +255,10 @@ export function App() {
       publishResult(nextResult, source)
       navigate('小六壬')
     }
-    return <RecordsPage records={recordState.records} turtleRecords={recordState.turtleRecords}
+    return <RecordsPage records={recordState.records} turtleRecords={recordState.turtleRecords} dreamRecords={recordState.dreamRecords}
       notice={recordState.error || recordState.message} onReplace={replaceRecords}
       onUpdate={(id, patch) => replaceRecords({ ...recordState, records: updateRecord(recordState.records, id, patch) }, '复盘已保存。')}
-      onDelete={(id) => replaceRecords({ ...recordState, records: deleteRecord(recordState.records, id) }, '记录已删除。')}
-      onClear={() => replaceRecords({ records: [], turtleRecords: [] }, '全部记录已清空。')} onRerun={rerunRecord} onSaveTurtle={saveTurtleHistory} onRuleGuide={(chapter) => openCastingGuide('记录', chapter)} />
+      onClear={() => replaceRecords({ records: [], turtleRecords: [], dreamRecords: [] }, '全部记录已清空。')} onRerun={rerunRecord} onSaveTurtle={saveTurtleHistory} onRuleGuide={(chapter) => openCastingGuide('记录', chapter)} />
   }
 
   const renderCastingPage = () => {
@@ -271,6 +282,7 @@ export function App() {
       </>}
     </>
     if (activeSection === '记录') return null
+    if (activeSection === '解梦') return <DreamPage onSave={saveDream} />
     const heading = <div className="page-heading"><h1 className="module-title">小六壬掌诀</h1><a className="text-button compact-button turtle-guide-link" href="#rules" onClick={(event) => { event.preventDefault(); openCastingGuide('小六壬') }}>解说</a></div>
     return result ? <ResultView heading={heading} result={result} question={question} source={resultSource!} onBack={resetToForm} onRandomize={changeRandomSet} /> : <DivinationForm heading={heading}
       ruleSystem={ruleSystem} setRuleSystem={setRuleSystem} question={question} setQuestion={setQuestion}
@@ -307,7 +319,7 @@ export function App() {
             aria-current={activeSection === section ? 'page' : undefined}
             onClick={() => navigate(section)}
           >
-            <span className="nav-icon" aria-hidden="true">{section === '小六壬' ? '起' : section === '记录' ? '簿' : section === '解说' ? '解' : '卦'}</span>
+            <span className="nav-icon" aria-hidden="true">{section === '小六壬' ? '起' : section === '记录' ? '簿' : section === '解说' ? '解' : section === '解梦' ? '梦' : '卦'}</span>
             <span>{section}</span>
           </button>
         ))}

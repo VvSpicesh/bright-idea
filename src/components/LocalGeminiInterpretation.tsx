@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { tryCopyPrompt } from '../features/ai/copyPrompt'
 import { buildAiInterpretationPrompt } from '../features/ai/aiPrompt'
 import type { AiPromptContext } from '../features/ai/aiPrompt'
 
@@ -23,16 +24,10 @@ export function LocalGeminiInterpretation({ context, pending = false }: { contex
   }, [context.inputMethod, context.originalInput, context.question, context.sourceDetails, context.systemName])
 
   const copyPrompt = async (): Promise<boolean> => {
-    try {
-      await navigator.clipboard.writeText(prompt)
-      setShowPrompt(false)
-      setStatus('提示词已复制')
-      return true
-    } catch {
-      setShowPrompt(true)
-      setStatus('自动复制失败，请长按下方提示词手动复制')
-      return false
-    }
+    const copied = await tryCopyPrompt(prompt)
+    setShowPrompt(!copied)
+    setStatus(copied ? '提示词已复制' : '自动复制失败，请长按下方提示词手动复制')
+    return copied
   }
 
   const openAiSite = async (url: string) => {

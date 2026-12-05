@@ -1,3 +1,4 @@
+import type { DreamRecord } from '../dream/dreamReading'
 import { isTurtleCastingHistoryEntry } from './turtleHistory'
 import { turtleRecordTimestamp, type TurtleCastingHistoryEntry } from '../turtle-casting/casting'
 import { RECORD_SCHEMA_VERSION, RECORD_STORAGE_KEY, type DivinationRecord, type HistoryRecords, type RecordEnvelope } from './types'
@@ -5,6 +6,7 @@ import { RECORD_SCHEMA_VERSION, RECORD_STORAGE_KEY, type DivinationRecord, type 
 export interface LoadRecordsResult {
   readonly records: DivinationRecord[]
   readonly turtleRecords: TurtleCastingHistoryEntry[]
+  readonly dreamRecords: DreamRecord[]
   readonly error?: string
 }
 
@@ -86,17 +88,32 @@ export function isDivinationRecord(value: unknown): value is DivinationRecord {
     && isString(record.actualResult) && isString(record.reviewNotes) && hasMethodDetails
 }
 
+function isDreamRecord(value: unknown): value is DreamRecord {
+  if (!value || typeof value !== 'object') return false
+  const record = value as Record<string, unknown>
+  const reading = record.reading as Record<string, unknown> | undefined
+  return (reading === undefined || (!!reading && typeof reading === 'object'
+    && ['episodes', 'turning', 'overall'].every((key) => isString(reading[key]))))
+    && hasOnlyKeys(record, ['id', 'createdAt', 'dream', 'feeling', 'reading'])
+    && isNonEmptyString(record.id) && isIsoDate(record.createdAt)
+    && isString(record.dream) && !!record.dream.trim() && isString(record.feeling)
+}
+
 export function parseRecordEnvelope(value: unknown): RecordEnvelope {
   if (!value || typeof value !== 'object') throw new Error('备份文件不是有效对象')
   const envelope = value as Record<string, unknown>
-  if (!hasOnlyKeys(envelope, ['schemaVersion', 'records', 'turtleRecords'])) throw new Error('备份文件包含不支持的字段')
+  if (!hasOnlyKeys(envelope, ['schemaVersion', 'records', 'turtleRecords', 'dreamRecords'])) throw new Error('备份文件包含不支持的字段')
   if (envelope.schemaVersion !== RECORD_SCHEMA_VERSION) throw new Error(`不支持的记录版本：${String(envelope.schemaVersion)}`)
   if (!Array.isArray(envelope.records) || !envelope.records.every(isDivinationRecord)) throw new Error('备份文件中的记录结构无效')
   const turtleRecords = envelope.turtleRecords
   if (turtleRecords !== undefined && (!Array.isArray(turtleRecords) || !turtleRecords.every(isTurtleCastingHistoryEntry))) {
     throw new Error('备份文件中的龟壳摇卦记录结构无效')
   }
-  return { schemaVersion: RECORD_SCHEMA_VERSION, records: envelope.records, turtleRecords }
+  const dreamRecords = envelope.dreamRecords
+  if (dreamRecords !== undefined && (!Array.isArray(dreamRecords) || !dreamRecords.every(isDreamRecord))) {
+    throw new Error('备份文件中的梦境记录结构无效')
+  }
+  return { schemaVersion: RECORD_SCHEMA_VERSION, records: envelope.records, turtleRecords, dreamRecords }
 }
 
 export function loadRecords(storage: Storage = localStorage): LoadRecordsResult {
@@ -104,28 +121,33 @@ export function loadRecords(storage: Storage = localStorage): LoadRecordsResult 
   try {
     raw = storage.getItem(RECORD_STORAGE_KEY)
   } catch {
-    return { records: [], turtleRecords: [], error: '无法读取本地记录，请检查浏览器存储或隐私设置。' }
+    return { records: [], turtleRecords: [], dreamRecords: [], error: '无法读取本地记录，请检查浏览器存储或隐私设置。' }
   }
-  if (!raw) return { records: [], turtleRecords: [] }
+  if (!raw) return { records: [], turtleRecords: [], dreamRecords: [] }
   try {
     const envelope = parseRecordEnvelope(JSON.parse(raw) as unknown)
     return {
       records: [...envelope.records].sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
       turtleRecords: [...(envelope.turtleRecords ?? [])].sort((left, right) => turtleRecordTimestamp(right) - turtleRecordTimestamp(left)),
+      dreamRecords: [...(envelope.dreamRecords ?? [])].sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
     }
   } catch {
-    return { records: [], turtleRecords: [], error: '本地记录数据已损坏，暂未读取。你可以导入有效备份恢复；现有损坏数据不会自动删除。' }
+    return { records: [], turtleRecords: [], dreamRecords: [], error: '本地记录数据已损坏，暂未读取。你可以导入有效备份恢复；现有损坏数据不会自动删除。' }
   }
 }
 
 export function saveRecords(records: readonly DivinationRecord[], storage: Storage = localStorage): void {
   const loaded = loadRecords(storage)
   if (loaded.error) throw new Error(`记录保存失败。 ${loaded.error}`)
-  saveHistory({ records, turtleRecords: loaded.turtleRecords }, storage)
+  saveHistory({ ...loaded, records }, storage)
 }
 
-export function saveHistory({ records, turtleRecords }: HistoryRecords, storage: Storage = localStorage): void {
-  const envelope: RecordEnvelope = { schemaVersion: RECORD_SCHEMA_VERSION, records, ...(turtleRecords.length ? { turtleRecords } : {}) }
+export function saveHistory({ records, turtleRecords, dreamRecords }: HistoryRecords, storage: Storage = localStorage): void {
+  const envelope: RecordEnvelope = {
+    schemaVersion: RECORD_SCHEMA_VERSION, records,
+    ...(turtleRecords.length ? { turtleRecords } : {}),
+    ...(dreamRecords.length ? { dreamRecords } : {}),
+  }
   try {
     storage.setItem(RECORD_STORAGE_KEY, JSON.stringify(envelope))
   } catch {
@@ -141,6 +163,14 @@ export function saveRecordOnce(record: DivinationRecord, storage: Storage = loca
   const records = [record, ...loaded.records]
   saveHistory({ ...loaded, records }, storage)
   return { ...loaded, records, added: true }
+}
+
+export function saveDreamRecord(record: DreamRecord, storage: Storage = localStorage): LoadRecordsResult {
+  const loaded = loadRecords(storage)
+  if (loaded.error) throw new Error(`${loaded.error} 本次梦境未保存。`)
+  const dreamRecords = [record, ...loaded.dreamRecords.filter((entry) => entry.id !== record.id)]
+  saveHistory({ ...loaded, dreamRecords }, storage)
+  return { ...loaded, dreamRecords }
 }
 
 export function saveTurtleRecord(record: TurtleCastingHistoryEntry, storage: Storage = localStorage): LoadRecordsResult {

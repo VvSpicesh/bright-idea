@@ -2,6 +2,7 @@ import type { DivinationMethod } from '../divination/methods'
 import type { Intent, InterpretationDirection } from '../divination/questionContext'
 import type { CalculationStep, Element, RuleSystemId } from '../../rules'
 
+import type { DreamRecord } from '../dream/dreamReading'
 import type { TurtleCastingHistoryEntry } from '../turtle-casting/casting'
 
 export const RECORD_SCHEMA_VERSION = 1 as const
@@ -83,10 +84,12 @@ export interface DivinationRecord {
 export interface HistoryRecords {
   readonly records: readonly DivinationRecord[]
   readonly turtleRecords: readonly TurtleCastingHistoryEntry[]
+  readonly dreamRecords: readonly DreamRecord[]
 }
 
 export interface RecordEnvelope {
   readonly schemaVersion: typeof RECORD_SCHEMA_VERSION
   readonly records: readonly DivinationRecord[]
   readonly turtleRecords?: readonly TurtleCastingHistoryEntry[]
+  readonly dreamRecords?: readonly DreamRecord[]
 }

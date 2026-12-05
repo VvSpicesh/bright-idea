@@ -33,7 +33,8 @@ function ChoiceAnalysis({ number, line, candidates }: { number: number; line: Us
   </div>
 }
 
-export function UseSpirit({ record, layout, onConfirm, onGuide }: {
+export function UseSpirit({ record, layout, onConfirm, onGuide, autoFocus }: {
+  autoFocus?: boolean
   record: TurtleCastingRecord
   layout: ReturnType<typeof buildNaJia>
   onConfirm?: (choice: UseSpiritChoice) => void
@@ -56,7 +57,7 @@ export function UseSpirit({ record, layout, onConfirm, onGuide }: {
     {!suggestion && !confirmed && <p>所问对象尚不明确，请按主要对象选择六亲。</p>}
     <p>{confirmed ? `用户已确认 · ${confirmed.kin}${selected ? ` · ${selected.position}` : '（仅类别）'}` : '用户尚未确认用神。'}</p>
     {reason && <p>取类依据 · {reason}</p>}
-    {onConfirm && <label>用神类别 <select value={confirmed?.kin ?? ''} onChange={(event) => {
+    {onConfirm && <label>用神类别 <select autoFocus={autoFocus} value={confirmed?.kin ?? ''} onChange={(event) => {
       const nextKin = useSpiritRules.find((rule) => rule.kin === event.target.value)?.kin
       if (nextKin && nextKin !== confirmed?.kin) onConfirm({ kin: nextKin })
     }}>

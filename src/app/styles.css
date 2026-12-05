@@ -26,8 +26,8 @@ h1 { margin: 0; color: #1f6f5b; font-size: clamp(2.5rem, 12vw, 4.8rem); line-hei
 .section-heading { justify-content: flex-start; margin-bottom: 10px; }
 .system-choice { display: flex; gap: 6px; margin: 0 0 10px; padding: 0; overflow-x: auto; border: 0; }
 .mode-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0 0 18px; padding: 4px; border-radius: 6px; background: #e9dfd0; }
-.mode-tab { flex: 1; min-height: 44px; border: 0; border-radius: 4px; color: #536b64; background: transparent; cursor: pointer; }
-.mode-tab.is-active { color: #fff; background: #1f6f5b; font-weight: 600; }
+.mode-tab { flex: 1; min-height: 44px; border: 1px solid #a8977e; border-radius: 4px; color: #536b64; background: transparent; cursor: pointer; }
+.mode-tab.is-active { color: #fff; border-color: #145246; background: #1f6f5b; font-weight: 600; }
 .system-choice legend { margin-bottom: 8px; color: #536b64; font-size: .9rem; }
 .choice { display: flex; min-height: 38px; flex: 0 0 auto; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid #d9cbb5; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .choice:has(input:checked) { border-color: #1f6f5b; background: #e8f0e9; }
@@ -239,10 +239,28 @@ h1 { margin: 0; color: #1f6f5b; font-size: clamp(2.5rem, 12vw, 4.8rem); line-hei
 h2 { margin: 0 0 8px; font-size: 1.35rem; }
 .welcome-panel p { margin: 0; color: #536b64; line-height: 1.6; }
 .bottom-nav { position: fixed; right: 0; bottom: 0; left: 0; display: flex; justify-content: center; gap: 8px; padding: 10px max(16px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-bottom)); border-top: 1px solid #d9cbb5; background: rgba(244, 239, 230, 0.94); backdrop-filter: blur(12px); }
-.nav-item { display: flex; min-width: 88px; min-height: 48px; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 6px; color: #687a72; background: transparent; cursor: pointer; }
+.nav-item { display: flex; min-width: 88px; min-height: 48px; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 6px; color: #687a72; background: transparent; cursor: pointer; }
+@media (max-width: 560px) {
+  .bottom-nav { gap: 4px; }
+  .bottom-nav .nav-item {
+    flex: 0 1 100px;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1px;
+    padding-inline: 2px;
+    font-size: .74rem;
+    white-space: nowrap;
+  }
+}
 .nav-item:hover, .nav-item:focus-visible { background: #e9dfd0; outline: 2px solid #c25735; outline-offset: 2px; }
-.nav-item.is-active { color: #1f6f5b; font-weight: 600; }
-.nav-icon { font-family: 'Noto Serif SC', 'SimSun', serif; font-size: 1.1rem; }
+.nav-item.is-active { color: #1f6f5b; }
+.nav-icon {
+  color: #b44431;
+  font-family: 'Noto Serif SC', 'SimSun', serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-synthesis: weight;
+}
 @media (prefers-color-scheme: dark) {
   :root { color: #edf3eb; background: #182a27; }
   body, .app-shell { background: radial-gradient(circle at 100% 0%, #3b4535 0, transparent 35%), #182a27; }
@@ -266,12 +284,15 @@ h2 { margin: 0 0 8px; font-size: 1.35rem; }
   .ai-export-question input, .ai-export-prompt { border-color: #53685f; color: #edf3eb; background: #20342f; }
   .method-preview { border-color: #455b51; background: rgba(24, 42, 39, .5); }
   .mode-tabs { background: #30463e; }
+  .mode-tab { border-color: #81958a; color: #d0ded6; }
+  .mode-tab.is-active { border-color: #78b9a6; }
   .character-row { border-color: #455b51; }
   .character-row > span, .character-row > div span, .character-row label, .data-note, .character-result { color: #b4c5bc; }
   .compact-input { border-color: #53685f; color: #edf3eb; background: #20342f; }
   .disclaimer { color: #b5a78f; }
   .bottom-nav { border-color: #455b51; background: rgba(24, 42, 39, 0.94); }
   .nav-item { color: #9caea5; }
+  .nav-icon { color: #f1917c; }
   .nav-item:hover, .nav-item:focus-visible { background: #30463e; }
   .page-notice { border-color: #6e604b; color: #e0caaa; background: #352f25; }
   .global-record-notice { color: #ffd0c7; background: #482c29; }
@@ -352,4 +373,47 @@ h2 { margin: 0 0 8px; font-size: 1.35rem; }
 .is-turtle .disclaimer { text-align: right; }
 .is-turtle .turtle-host { flex: 1; min-height: 0; min-width: 0; }
 .is-turtle .bottom-nav { position: static; gap: 4px; padding-block: 2px max(4px, env(safe-area-inset-bottom)); }
-.is-turtle .nav-item { min-height: 44px; min-width: 0; flex: 0 1 120px; padding-inline: 4px; gap: 4px; }
+.is-turtle .nav-item { min-height: 44px; min-width: 0; flex: 0 1 120px; padding-inline: 4px; }
+
+.record-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.record-row .record-card { min-width: 0; }
+.record-row-actions { display: flex; align-items: center; gap: 4px; }
+.record-row-actions :is(.secondary-button, .danger-button) { min-height: 34px; padding: 3px 7px; white-space: nowrap; }
+.turtle-result-chart > .record-row-actions { flex: none; flex-wrap: wrap; }
+.main-content:has(> div:not([hidden]) .record-detail-shell) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+}
+.main-content:has(> div:not([hidden]) .record-detail-shell) > div:has(.record-detail-shell) {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.record-detail-shell { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; }
+.record-detail-header { flex: none; }
+.record-detail-header h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.record-detail-header .record-row-actions { flex: none; margin-inline-start: auto; }
+.record-detail-content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; container-type: size; }
+.record-detail-content > .turtle-result { --turtle-reading-limit: 100cqh; }
+@media (min-width: 561px) {
+  .record-detail-content .dream-record-detail:has(.dream-preview),
+  .record-detail-content .dream-record-detail:has(.dream-preview) .dream-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .record-detail-content .dream-record-detail:has(.dream-preview) .dream-columns {
+    flex: 1 1 auto;
+    min-height: 130px;
+    max-height: max(130px, calc(100cqh - 165px));
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .record-detail-content .dream-columns-result > section,
+  .record-detail-content .turtle-result > .result-panel,
+  .record-detail-content .turtle-chart-body,
+  .record-detail-content .turtle-reading-body { max-block-size: none; overflow: visible; }
+}
