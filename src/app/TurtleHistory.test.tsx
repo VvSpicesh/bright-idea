@@ -85,6 +85,7 @@ it('同一浏览器保留旧小六壬记录，混合倒序和类型筛选正确'
   expect(loadRecords().turtleRecords.some((record) => record.id !== firstId)).toBe(true)
   expect(loadRecords().records[0]).toEqual(old)
   go('记录')
+  fireEvent.click(button(/^筛选/))
   expect(within(screen.getByRole('group', { name: '记录类型' })).getAllByRole('checkbox', { checked: true })).toHaveLength(4)
   const list = screen.getAllByRole('button').filter((item) => item.classList.contains('record-card'))
   expect(list.map((item) => item.querySelector('strong')?.textContent)).toEqual(['新龟壳事项', '新龟壳事项', '旧小六壬事项'])
@@ -233,11 +234,13 @@ it('六枚速起小畜的妻财候选各有核对线索，换场景保留原问�
     expect(within(use).getByText('用户已确认 · 妻财 · 四爻')).toBeInTheDocument()
     expect(loadRecords().turtleRecords[0].useSpirit).toEqual({ kin: '妻财', position: '四爻' })
 
-    fireEvent.click(button('复制解读提示词'))
-    expect(await screen.findByText('解读提示词已复制')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'AI 解读' }))
+    fireEvent.click(button('复制提示词'))
+    expect(await screen.findByText('提示词已复制')).toBeInTheDocument()
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('场景参考：财务 / 借贷与回款'))
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('用户已确认用神：妻财 · 四爻'))
 
+    fireEvent.click(screen.getByRole('tab', { name: '站内分析' }))
     expect(within(use).queryByRole('button', { name: '确认类别' })).not.toBeInTheDocument()
     fireEvent.change(within(use).getByLabelText('用神类别'), { target: { value: '兄弟' } })
     expect(within(use).getByText('用户已确认 · 兄弟（仅类别）')).toBeInTheDocument()
@@ -245,7 +248,8 @@ it('六枚速起小畜的妻财候选各有核对线索，换场景保留原问�
     expect(within(use).getAllByRole('radio').length).toBeGreaterThan(1)
     expect(within(use).queryByRole('radio', { checked: true })).not.toBeInTheDocument()
     expect(loadRecords().turtleRecords[0].useSpirit).toEqual({ kin: '兄弟' })
-    await act(async () => { fireEvent.click(button('复制解读提示词')) })
+    fireEvent.click(screen.getByRole('tab', { name: 'AI 解读' }))
+    await act(async () => { fireEvent.click(button('复制提示词')) })
     const updatedPrompt = writeText.mock.lastCall?.[0]
     expect(updatedPrompt).toContain('用户已确认用神：兄弟（仅确认类别）')
     expect(updatedPrompt).not.toContain('用户已确认用神：妻财 · 四爻')

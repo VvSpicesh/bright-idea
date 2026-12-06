@@ -5,7 +5,18 @@ import { loadRecords, saveDreamRecord } from '../features/history/storage'
 import { exportRecordsJson, importRecordBackup } from '../features/history/backup'
 
 const go = (name: string) => fireEvent.click(within(screen.getByRole('navigation', { name: '主要导航' })).getByRole('button', { name }))
-const button = (name: string) => screen.getByRole('button', { name })
+const button = (name: string | RegExp) => screen.getByRole('button', { name })
+
+const showAnalysis = () => fireEvent.click(screen.getByRole('tab', { name: '站内分析' }))
+const copyButton = () => {
+  expect(screen.getAllByRole('button', { name: /复制.*提示词/ })).toHaveLength(1)
+  const copy = button('复制提示词')
+  expect(screen.getByRole('tabpanel', { name: '站内分析' })).not.toContainElement(copy)
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 解读' }))
+  expect(screen.getAllByRole('button', { name: /复制.*提示词/ })).toEqual([copy])
+  expect(screen.getByRole('tabpanel', { name: 'AI 解读' })).not.toContainElement(copy)
+  return copy
+}
 
 beforeEach(() => {
   localStorage.clear()
@@ -46,6 +57,7 @@ it('主动保存后可刷新、筛选并还原梦境原文、感受与记录时�
 
   render(<App />)
   go('记录')
+  fireEvent.click(button(/^筛选/))
   fireEvent.click(screen.getByRole('checkbox', { name: '小六壬' }))
   fireEvent.click(screen.getByRole('checkbox', { name: '龟壳摇卦' }))
   fireEvent.change(screen.getByLabelText('关键词'), { target: { value: '安心' } })
@@ -54,7 +66,8 @@ it('主动保存后可刷新、筛选并还原梦境原文、感受与记录时�
   expect(screen.getByText('安心')).toBeInTheDocument()
   expect(loadRecords().dreamRecords).toHaveLength(1)
   expect(document.querySelector('time')).toHaveAttribute('datetime', saved.createdAt)
-  expect(button('复制整梦解读提示词')).toBeEnabled()
+  expect(copyButton()).toBeEnabled()
+  showAnalysis()
   expect(screen.queryByRole('button', { name: '保存梦境' })).not.toBeInTheDocument()
 })
 
@@ -93,13 +106,16 @@ it('同页依次提交命中、零命中、命中，提示词只使用本次提�
       if (index > 0) expect(dictionary.queryByText('换衣服', { selector: 'h4' })).not.toBeInTheDocument()
 
       fireEvent.change(input(), { target: { value: '尚未提交的改动' } })
-      await act(async () => { fireEvent.click(button('复制整梦解读提示词')) })
+      const copy = copyButton()
+      await act(async () => { fireEvent.click(copy) })
       const prompt = writeText.mock.lastCall?.[0]
       expect(prompt).toContain(dream)
       expect(prompt).toContain(feeling)
       expect(prompt).not.toContain('尚未提交的改动')
-      expect(prompt).toContain(match ?? '本地词库命中：无命中')
+      expect(prompt).toContain('只有一个场面时，就围绕这个场面解读。')
+      expect(prompt).not.toContain('本地词库命中')
       if (index > 0) expect(prompt).not.toContain(drafts[index - 1][0])
+      showAnalysis()
     }
     expect(writeText).toHaveBeenCalledTimes(3)
   } finally {
@@ -122,16 +138,16 @@ it('首次提交零命中的自定义梦境，剪贴板不可用时仍能手动�
     expect(screen.queryByRole('heading', { name: '关键情节' })).not.toBeInTheDocument()
 
     fireEvent.click(button('解读梦境'))
-    const result = screen.getByRole('region', { name: '解读结果' })
     expect(screen.getByText('这段梦暂未匹配到词典意象')).toBeVisible()
     fireEvent.change(input(), { target: { value: '后来补写但未提交的内容。' } })
-    await act(async () => { fireEvent.click(within(result).getByRole('button', { name: '复制整梦解读提示词' })) })
+    const copy = copyButton()
+    await act(async () => { fireEvent.click(copy) })
 
-    expect(screen.getByRole('status')).toHaveTextContent('自动复制失败')
+    expect(screen.getByText(/自动复制失败/)).toHaveAttribute('role', 'status')
     const fallback = (screen.getByLabelText('可手动复制的提示词') as HTMLTextAreaElement).value
     expect(fallback).toContain(dream)
-    expect(fallback).toContain('醒来后的感受（用户选填）：困惑')
-    expect(fallback).toContain('本地词库命中：无命中')
+    expect(fallback).toContain('用户已选感受：\n困惑')
+    expect(fallback).not.toContain('本地词库命中')
     expect(fallback).not.toContain('后来补写但未提交')
     expect(writeText).toHaveBeenCalledWith(fallback)
   } finally {
@@ -155,7 +171,8 @@ it('感染梦在页面生成三段正文，下一次提交替换全部分析', (
   expect(paragraph('情节转折与可能的情绪')).toHaveTextContent('醒后的感受未提供')
   expect(paragraph('整体解读')).toHaveTextContent(/好友并肩、从避险到救人/)
   expect(screen.getByRole('list', { name: '本梦命中的词条' })).toBeVisible()
-  expect(within(result).getByRole('button', { name: '复制整梦解读提示词' })).toBeEnabled()
+  expect(copyButton()).toBeEnabled()
+  showAnalysis()
 
   fireEvent.change(input(), { target: { value: '我在车站错过末班车，后来坐上公交回家。' } })
   fireEvent.click(button('松了口气'))
@@ -176,7 +193,8 @@ it('没有可辨认情节时保留输入、提供备用提示词，并可补充�
   const result = screen.getByRole('region', { name: '解读结果' })
   expect(within(result).getByRole('alert')).toHaveTextContent(/无法生成整梦解读/)
   expect(input()).toHaveValue('……')
-  expect(within(result).getByRole('button', { name: '复制整梦解读提示词' })).toBeEnabled()
+  expect(copyButton()).toBeEnabled()
+  showAnalysis()
   fireEvent.change(input(), { target: { value: '我找不到路，最后走回家。' } })
   fireEvent.click(within(result).getByRole('button', { name: '重试解读' }))
   expect(within(result).queryByRole('alert')).not.toBeInTheDocument()
@@ -256,10 +274,12 @@ it('提交后增减感受立即更新解读和提示词，并原地更新记录'
     fireEvent.click(button('安心'))
     fireEvent.click(button('焦虑'))
     expect(screen.getByText(/醒后感受是你写下的「安心、焦虑」/)).toBeVisible()
-    await act(async () => { fireEvent.click(button('复制整梦解读提示词')) })
+    const copy = copyButton()
+    await act(async () => { fireEvent.click(copy) })
     expect(writeText.mock.lastCall?.[0]).toContain('安心、焦虑')
     expect(writeText.mock.lastCall?.[0]).toContain(original.dream)
     expect(writeText.mock.lastCall?.[0]).not.toContain('未提交的新梦')
+    showAnalysis()
     fireEvent.click(button('安心'))
     fireEvent.click(button('焦虑'))
     expect(screen.getByText(/醒后的感受未提供/)).toBeVisible()
@@ -278,6 +298,7 @@ it('列表可直接编辑与删除，详情取消时停留，确认后返回原�
   try {
     const { container } = render(<App />)
     go('记录')
+    fireEvent.click(button(/^筛选/))
     fireEvent.change(screen.getByLabelText('关键词'), { target: { value: '长廊' } })
     const first = within(screen.getByRole('button', { name: /长廊梦甲/ }).closest('.record-row') as HTMLElement)
     container.querySelector('.record-list')!.scrollTop = 30
@@ -379,4 +400,98 @@ it('从当前梦境和感受生成联想问题，与书中案例分开', () => {
   expect(reflection).toHaveTextContent('我在学校考试')
   expect(reflection).toHaveTextContent('最后铃声响了')
   expect(reflection).toHaveTextContent('焦虑')
+})
+
+it('手机表单首次成功后收起，修改感受保持展开，失败保留原文', () => {
+  const { container } = render(<App />)
+  go('解梦')
+  const fold = container.querySelector<HTMLButtonElement>('.mobile-fold-toggle')!
+  expect(fold).toHaveAttribute('aria-expanded', 'true')
+  const input = screen.getByLabelText('梦境原文')
+  fireEvent.change(input, { target: { value: '我在学校读书。' } })
+  fireEvent.click(button('解读梦境'))
+  expect(fold).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(fold)
+  fireEvent.click(button('安心'))
+  expect(fold).toHaveAttribute('aria-expanded', 'true')
+  expect(fold).toHaveTextContent('安心')
+  expect(loadRecords().dreamRecords).toHaveLength(1)
+  fireEvent.change(input, { target: { value: '……' } })
+  fireEvent.click(button('解读梦境'))
+  expect(fold).toHaveAttribute('aria-expanded', 'true')
+  expect(input).toHaveValue('……')
+  expect(loadRecords().dreamRecords).toHaveLength(1)
+})
+
+it('记录折叠保留筛选值、列表位置及详情返回后的展开状态', () => {
+  saveDreamRecord({ id: 'fold', createdAt: '2026-12-04T00:00:00Z', dream: '梦见长廊。', feeling: '' })
+  const { container } = render(<App />)
+  go('记录')
+  const fold = () => screen.getByRole('button', { name: /^筛选/ })
+  expect(fold()).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(fold())
+  fireEvent.change(screen.getByLabelText('关键词'), { target: { value: '长廊' } })
+  const list = container.querySelector('.record-list')!
+  list.scrollTop = 23
+  fireEvent.click(fold())
+  expect(fold()).toHaveTextContent('关键词：长廊')
+  expect(list.scrollTop).toBe(23)
+  fireEvent.click(fold())
+  fireEvent.click(screen.getByRole('button', { name: /梦见长廊/ }))
+  fireEvent.click(button('返回列表'))
+  expect(fold()).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByLabelText('关键词')).toHaveValue('长廊')
+  expect(container.querySelector('.record-list')?.scrollTop).toBe(23)
+})
+
+it.each([1180, 390])('宽度 %i 的记录页共用默认收起的筛选，备份与列表排在筛选后', (width) => {
+  vi.stubGlobal('innerWidth', width)
+  try {
+    saveDreamRecord({ id: 'layout', createdAt: '2026-12-04T00:00:00Z', dream: '第一条记录。', feeling: '' })
+    render(<App />)
+    go('记录')
+    const fold = button(/^筛选/)
+    const fields = document.getElementById(fold.getAttribute('aria-controls')!)!
+    const row = button(/第一条记录/)
+    const list = row.closest('.record-list')!
+    const backups = button('导出全部').closest<HTMLElement>('.record-actions-bar')!
+    expect(fold).toBeVisible()
+    expect(fold).toHaveTextContent('全部记录')
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    expect(fields).not.toBeVisible()
+    expect(screen.queryByRole('group', { name: '复盘状态' })).not.toBeInTheDocument()
+    expect(row).toBeVisible()
+    expect(backups).toBeVisible()
+
+    fireEvent.click(fold)
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+    expect(fields).toBeVisible()
+    const types = within(screen.getByRole('group', { name: '记录类型' }))
+    for (const type of ['小六壬', '龟壳摇卦', '解梦']) expect(types.getByRole('checkbox', { name: type })).toBeChecked()
+    const lastFilter = screen.getByRole('group', { name: '复盘状态' })
+    expect(lastFilter).toBeVisible()
+    expect(fields).toContainElement(lastFilter)
+    expect(fields.nextElementSibling).toBe(backups)
+    const header = fold.closest<HTMLElement>('.record-list-header')!
+    expect(header).toContainElement(backups)
+    expect(header.nextElementSibling).toBe(list)
+    expect(list).not.toContainElement(fold)
+    expect(list).not.toContainElement(backups)
+    const importInput = screen.getByLabelText('选择记录备份文件')
+    const openFilePicker = vi.spyOn(importInput, 'click').mockImplementation(() => {})
+    fireEvent.click(button('导入备份'))
+    expect(openFilePicker).toHaveBeenCalledOnce()
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+    openFilePicker.mockRestore()
+
+    fireEvent.click(fold)
+    expect(fields).not.toBeVisible()
+    expect(row).toBeVisible()
+    fireEvent.click(row)
+    fireEvent.click(button('返回列表'))
+    expect(button(/^筛选/)).toHaveAttribute('aria-expanded', 'false')
+    expect(button(/第一条记录/)).toBeVisible()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

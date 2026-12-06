@@ -20,7 +20,8 @@ it('立即排盘并标出动爻，逐条给出原文、白话和翻爻变化', a
   expect(detail.getByText('原问题 · 现在适合推进吗？')).toBeInTheDocument()
   const original = detail.getByText('卦辞原文 · 元亨，利貞。')
   const body = detail.getByRole('region', { name: '解读正文' })
-  expect(body.firstElementChild?.firstElementChild).toContainElement(original)
+  expect(body).not.toContainElement(original)
+  expect(original.closest('.turtle-reading-summary')).not.toBeNull()
   expect(original.nextElementSibling).toHaveTextContent(/白话 · 有开创/)
   const changedTitle = detail.getByRole('heading', { name: /变卦解读/ })
   expect(changedTitle.nextElementSibling?.firstElementChild).toHaveTextContent(/^卦辞原文/)
@@ -44,10 +45,10 @@ it.each([[still, '无动爻'], [rapid, '此法不取动爻']] as const)('%s 只�
 
 it('自动与手动同盘解读一致，提示词保留实际起卦方式', async () => {
   const { rerender } = render(<TurtleCastingResult record={rapid} />)
-  const autoReading = (await screen.findByRole('region', { name: '本卦解读' })).textContent
+  const autoReading = (await screen.findByRole('tabpanel', { name: '站内分析' })).textContent
   const manual: TurtleCastingRecord = { ...rapid, input: { mode: 'rapid-manual', faces, moving: 'not-applicable' } }
   rerender(<TurtleCastingResult record={manual} />)
-  expect(screen.getByRole('region', { name: '本卦解读' }).textContent).toBe(autoReading)
+  expect(screen.getByRole('tabpanel', { name: '站内分析' }).textContent).toBe(autoReading)
   expect(buildTurtleReadingPrompt(rapid)).toContain('自动摇卦 · 六枚速起')
   expect(buildTurtleReadingPrompt(manual)).toContain('手动录入 · 六枚速起')
 })
@@ -87,8 +88,9 @@ it('复制原问题、已排结果、有出处的原文和解读限制', async (
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
   try {
     render(<TurtleCastingResult record={moving} />)
-    fireEvent.click(await screen.findByRole('button', { name: '复制解读提示词' }))
-    expect(await screen.findByText('解读提示词已复制')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('tab', { name: 'AI 解读' }))
+    fireEvent.click(screen.getByRole('button', { name: '复制提示词' }))
+    expect(await screen.findByText('提示词已复制')).toBeInTheDocument()
     const prompt = writeText.mock.calls[0][0]
     for (const part of ['现在适合推进吗？', '手动录入', '本卦：乾', '初爻、三爻', '变卦：', '元亨，利貞。', '潛龍，勿用。', '成立条件', '不要重排卦', '不要编造爻辞', '不把变卦当成确定结局']) {
       expect(prompt).toContain(part)
@@ -121,15 +123,16 @@ it('六个动爻默认展开，卦图和复制按钮在独立正文滚动区外'
   const values = [9, 9, 9, 9, 9, 9] as const
   render(<TurtleCastingResult record={{ ...base, input: { mode: 'values', values }, chart: castHexagram(values) }} />)
   const table = screen.getByRole('table')
-  const button = await screen.findByRole('button', { name: '复制解读提示词' })
-  const body = screen.getByRole('region', { name: '解读正文' })
+  await screen.findByRole('tab', { name: 'AI 解读' })
+  const body = screen.getByRole('tabpanel', { name: '站内分析' })
   expect(body).toHaveAttribute('tabindex', '0')
   expect(table.closest('.result-panel')).toHaveClass('turtle-result-chart')
   expect(body.closest('.result-panel')).toHaveClass('turtle-reading')
   expect(body.closest('.result-panel')).not.toBe(table.closest('.result-panel'))
   expect(body).not.toContainElement(table)
-  expect(body).not.toContainElement(button)
-  expect(button.closest('.turtle-reading-toolbar')).toContainElement(screen.getByRole('heading', { name: '本卦解读' }))
+  const copy = screen.getByRole('button', { name: '复制提示词' })
+  expect(body).not.toContainElement(copy)
+
   const summaries = within(body).getAllByText(/原文、白话和爻位/)
   expect(summaries).toHaveLength(6)
   expect(summaries.every((summary) => summary.closest('details')?.open)).toBe(true)
@@ -143,7 +146,10 @@ it('六个动爻默认展开，卦图和复制按钮在独立正文滚动区外'
   ])
   fireEvent.scroll(body, { target: { scrollTop: 300 } })
   expect(screen.getByRole('table')).toBe(table)
-  expect(screen.getByRole('button', { name: '复制解读提示词' })).toBe(button)
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 解读' }))
+  expect(screen.getAllByRole('button', { name: '复制提示词' })).toEqual([copy])
+  expect(screen.getByRole('tabpanel', { name: 'AI 解读' })).not.toContainElement(copy)
+  expect(screen.getByRole('region', { name: 'AI 解读内容' })).not.toContainElement(copy)
 })
 
 it('第 26 卦的结果标题使用山天大畜全名', () => {
@@ -178,8 +184,9 @@ it('卦盘操作在滚动区外，复制 toast 自动消失且保留正文滚动
       expect(chart.parentElement).toContainElement(action)
     }
 
-    const body = await screen.findByRole('region', { name: '解读正文' })
-    const copy = screen.getByRole('button', { name: '复制解读提示词' })
+    fireEvent.click(await screen.findByRole('tab', { name: 'AI 解读' }))
+    const body = screen.getByRole('region', { name: 'AI 解读内容' })
+    const copy = screen.getByRole('button', { name: '复制提示词' })
     const time = screen.getByText(/^起卦时间/)
     expect(body).not.toContainElement(time)
     expect(chart.parentElement).toContainElement(time)
@@ -188,7 +195,7 @@ it('卦盘操作在滚动区外，复制 toast 自动消失且保留正文滚动
     body.scrollTop = 125
     vi.useFakeTimers()
     await act(async () => { fireEvent.click(copy) })
-    const toast = screen.getByText('解读提示词已复制')
+    const toast = screen.getByText('提示词已复制')
     expect(body).not.toContainElement(toast)
     expect(toast.parentElement).toBe(document.body)
     expect(screen.getByText(/^起卦时间/)).toBe(time)
@@ -337,7 +344,9 @@ it.each([
     expect(reading.getByText('用户已确认 · 子孙 · 初爻')).toBeInTheDocument()
     expect(onUseSpirit).not.toHaveBeenCalled()
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '复制解读提示词' })) })
+    fireEvent.click(screen.getByRole('tab', { name: 'AI 解读' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '复制提示词' })) })
+    fireEvent.click(screen.getByRole('tab', { name: '站内分析' }))
     const prompt = writeText.mock.lastCall?.[0]
     expect(prompt).toContain(`原始所问事项：${question}`)
     expect(prompt).toContain(`场景参考：寻物／寻人 / ${topic}`)

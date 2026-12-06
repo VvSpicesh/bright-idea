@@ -179,59 +179,6 @@
   flex-direction: column;
   max-block-size: var(--turtle-reading-limit, calc(100dvh - var(--bottom-nav-height, 69px) - 64px));
 }
-.turtle-reading-toolbar {
-  flex: none;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-  padding-block-end: 1px;
-  border-bottom: 1px solid #a17e4b60;
-}
-.turtle-reading-toolbar h3, .turtle-reading-toolbar p { margin: 0; overflow-wrap: anywhere; }
-.turtle-reading-toolbar .turtle-reading-copy {
-  justify-self: end;
-  box-sizing: border-box;
-  block-size: 32px;
-  min-block-size: 32px;
-  padding: 0 6px;
-  font-size: .74rem;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.turtle-copy-toast {
-  position: fixed;
-  z-index: 10;
-  inset-inline-start: 50%;
-  inset-block-end: calc(var(--bottom-nav-height, 69px) + 8px);
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: 7px;
-  color: #fff;
-  background: #234539;
-  font-size: .78rem;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.turtle-copy-feedback {
-  position: absolute;
-  z-index: 2;
-  inset-block-start: 46px;
-  inset-inline-end: 6px;
-  inline-size: max-content;
-  max-inline-size: calc(100% - 12px);
-  box-sizing: border-box;
-  padding: 6px 8px;
-  border: 1px solid #5e9b78;
-  border-radius: 7px;
-  color: #fff;
-  background: #234539;
-  font-size: .78rem;
-}
-.turtle-copy-feedback p { margin: 0; }
-.turtle-copy-feedback textarea { display: block; box-sizing: border-box; inline-size: 100%; margin-block: 4px; }
-.turtle-copy-feedback .secondary-button { min-height: 32px; padding: 3px 6px; font-size: inherit; }
 .turtle-reading-body {
   flex: 1 1 auto;
   min-width: 0;
@@ -269,9 +216,6 @@
   .turtle-result-chart th, .turtle-result-chart td { padding: 5px 0; }
   .turtle-result-chart .turtle-yao { width: min(17px, 100%); }
   .turtle-result-chart .turtle-yao.is-yin { gap: 3px; }
-  .turtle-reading-toolbar { gap: 4px; }
-  .turtle-reading-toolbar h3 { font-size: .88rem; }
-  .turtle-reading-toolbar .turtle-reading-copy { font-size: .68rem; padding-inline: 4px; }
   .turtle-reading-body { font-size: .83rem; }
 }
 

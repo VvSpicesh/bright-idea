@@ -1,9 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { tryCopyPrompt } from '../ai/copyPrompt'
-import { type DreamImage, analyzeDream, buildDreamPrompt, searchDreamImages, traditionalDreamSource, type DreamDraft, type DreamRecord } from './dreamReading'
+import { type DreamImage, analyzeDream, buildDreamAiContext, buildDreamPrompt, searchDreamImages, traditionalDreamSource, type DreamDraft, type DreamRecord } from './dreamReading'
 import { generateDreamReading } from './generateDreamReading'
 import { searchTraditionalImages } from './traditionalImageSearch'
 import { dreamAssociationQuestions, freudSourceUrl, searchFreudReferences } from './freudReferences'
+import { ResultReadingTabs } from '../../components/InlineAiInterpretation'
 import './dream.css'
 
 const feelings = ['开心', '兴奋', '安心', '松了口气', '失望', '难过', '委屈', '愤怒', '害怕', '焦虑', '尴尬', '不舒服', '困惑', '没什么感觉'] as const
@@ -26,9 +26,10 @@ export function DreamPage({ record, onSave }: {
   const [submission, setSubmission] = useState(() => record && (record.reading ? { draft: record, reading: record.reading } : readSubmission(record)))
 
   const [saveFailed, setSaveFailed] = useState(false)
+  const [formOpen, setFormOpen] = useState(true)
+  const firstSuccess = useRef(false)
   const lastSave = useRef<{ record: DreamRecord; saved: boolean } | undefined>(undefined)
   const [validation, setValidation] = useState('')
-  const copyVersion = useRef(0)
   const [query, setQuery] = useState('')
   const [mode, setMode] = useState<'analysis' | 'query'>('analysis')
   const [highlight, setHighlight] = useState<{ name: string }>()
@@ -52,8 +53,6 @@ export function DreamPage({ record, onSave }: {
     }
     setHighlight({ name })
   }
-  const [feedback, setFeedback] = useState('')
-  const [manualCopy, setManualCopy] = useState(false)
   const submitted = submission?.draft
   const reading = submission?.reading
   const compact = !!reading && mode === 'analysis' && !record
@@ -81,7 +80,7 @@ export function DreamPage({ record, onSave }: {
       observer?.disconnect()
       input.style.height = ''
     }
-  }, [compact, draft.dream])
+  }, [compact, draft.dream, formOpen])
   const analysis = submitted && analyzeDream(submitted)
   const { direct, related } = mode === 'query' ? searchDreamImages(query) : { direct: [], related: [] }
   const lookup = [query, ...(direct.length ? direct : related).map((image) => image.name)]
@@ -91,8 +90,6 @@ export function DreamPage({ record, onSave }: {
   function updateDraft(next: DreamDraft) {
     setDraft(next)
     setValidation('')
-    setFeedback('')
-    setManualCopy(false)
   }
 
   const selectedFeelings = draft.feeling.split('、')
@@ -107,9 +104,6 @@ export function DreamPage({ record, onSave }: {
   }
 
   function submit(next: DreamDraft) {
-    copyVersion.current += 1
-    setFeedback('')
-    setManualCopy(false)
     if (!next.dream.trim()) {
       setSubmission(undefined)
       setValidation('请输入梦境')
@@ -118,6 +112,10 @@ export function DreamPage({ record, onSave }: {
     setValidation('')
     const result = readSubmission({ ...next })
     setSubmission(result)
+    if (!record && result.reading && !firstSuccess.current) {
+      firstSuccess.current = true
+      setFormOpen(false)
+    }
     setSaveFailed(false)
     if (!result.reading || !onSave) return
     const previous = lastSave.current
@@ -135,14 +133,6 @@ export function DreamPage({ record, onSave }: {
     if (!pending || pending.saved || !onSave) return
     pending.saved = onSave(pending.record)
     setSaveFailed(!pending.saved)
-  }
-
-  async function copy(result: DreamDraft) {
-    const version = ++copyVersion.current
-    const copied = await tryCopyPrompt(buildDreamPrompt(result))
-    if (version !== copyVersion.current) return
-    setManualCopy(!copied)
-    setFeedback(copied ? '整梦解读提示词已复制。' : '自动复制失败，请长按下方提示词手动复制。')
   }
 
   return <section className={record ? 'dream-page dream-record-detail' : 'content-panel dream-page'} aria-labelledby={record ? undefined : `${id}-title`}>
@@ -174,13 +164,17 @@ export function DreamPage({ record, onSave }: {
           </div>
         </section>
       </div>
-    </div> : <div className={`dream-panel${compact ? ' dream-panel-result' : ''}`} role="tabpanel" aria-label="梦境分析">
+    </div> : null}
+    <div className={`dream-panel${submitted ? ' dream-panel-result' : ''}`} role="tabpanel" aria-label="梦境分析" hidden={!record && mode === 'query'}>
         {record && !onSave ? <>
           {record && <p className="data-note">记录时间 · <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString('zh-CN')}</time></p>}
           <div><h3>梦境原文</h3><p className="dream-original dream-preview" tabIndex={0}>{draft.dream}</p></div>
           <div><h3>醒来后的感受</h3><div className="dream-feeling-options">{(draft.feeling || '未提供').split('、').map((item, index) => <span className="dream-feeling-tag" key={index}>{item}</span>)}</div></div>
 
-        </> : <form className="dream-inputs" onSubmit={(event) => {
+        </> : <>
+        {!record && <button type="button" className="mobile-fold-toggle" aria-expanded={formOpen} aria-controls={`${id}-dream-form`}
+          onClick={() => setFormOpen(!formOpen)}>梦境与感受 <span>{draft.feeling || '未选感受'}</span></button>}
+        <form id={`${id}-dream-form`} className="dream-inputs" data-open={record ? true : formOpen} onSubmit={(event) => {
           event.preventDefault()
           submit(draft)
         }}>
@@ -196,10 +190,12 @@ export function DreamPage({ record, onSave }: {
             <button type="submit" className="primary-button">解读梦境</button>
           </div>
           {validation && <p className="error-text" role="alert">{validation}</p>}
-        </form>}
-        <div className={`dream-columns${submitted ? ' dream-columns-result' : ''}`}>
+        </form></>}
+        {submitted ? <ResultReadingTabs task="dream" context={buildDreamAiContext(submitted)}
+          copyPrompt={buildDreamPrompt(submitted)} history={!!record} recordKey={record?.id ?? lastSave.current?.record.id} bodyClass="dream-reading-body">
+        <div className="dream-columns dream-columns-result">
         <section className="dream-analysis" aria-label="解读结果">
-          <h3>整梦解读</h3>
+
           {analysis ? <>
           {reading ? <>
             <section>
@@ -223,10 +219,8 @@ export function DreamPage({ record, onSave }: {
               </details>}
             </section>
           </> : <p className="error-text" role="alert">暂时无法生成整梦解读。可以补充情节后重试，或复制本次梦境的提示词。</p>}
-          <div className="dream-actions">
-            {!reading && <button type="button" className="secondary-button" onClick={() => submit(draft)}>重试解读</button>}
-            <button type="button" className="secondary-button" onClick={() => submitted && void copy(submitted)}>复制整梦解读提示词</button>
-          </div>
+          {!reading && <button type="button" className="secondary-button" onClick={() => submit(draft)}>重试解读</button>}
+
           </> : <p>提交梦境后查看整梦解读。</p>}
         </section>
         <section className="dream-dictionary-panel" aria-label="意象字典" ref={dictionary}>
@@ -239,12 +233,11 @@ export function DreamPage({ record, onSave }: {
 
         </section>
         </div>
-        <div className="dream-actions">
+        </ResultReadingTabs> : <p>提交梦境后查看整梦解读。</p>}
+        <div className="dream-actions" hidden={!saveFailed}>
           {saveFailed && <><p role="alert">梦境保存失败，解读结果仍可查看。</p><button type="button" className="secondary-button" onClick={persist}>重试保存</button></>}
         </div>
-        {feedback && <p role="status">{feedback}</p>}
-        {manualCopy && submitted && <textarea className="ai-export-prompt" aria-label="可手动复制的提示词" readOnly value={buildDreamPrompt(submitted)} onFocus={(event) => event.currentTarget.select()} />}
-    </div>}
+    </div>
   </section>
 }
 

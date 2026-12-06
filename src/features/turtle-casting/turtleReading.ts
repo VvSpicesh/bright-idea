@@ -123,15 +123,23 @@ export function sceneCheck(number: number, scene: ReadingScene) {
 }
 
 export function buildTurtleReadingPrompt(record: TurtleCastingRecord, scene: ReadingScene = '通用', topic?: string) {
+  return buildTurtleInput(record, scene, topic, false)
+}
+
+export function buildTurtleAiContext(record: TurtleCastingRecord, scene: ReadingScene, topic?: string) {
+  return buildTurtleInput(record, scene, topic, true)
+}
+
+function buildTurtleInput(record: TurtleCastingRecord, scene: ReadingScene, topic: string | undefined, forAi: boolean) {
   const { question, input, chart, useSpirit } = record
   const format = (hexagram: typeof chart.original) =>
     `${fullHexagramName(hexagram)}（第 ${hexagram.number} 卦，上卦 ${hexagram.upper}，下卦 ${hexagram.lower}）`
   const moving = 'movingLines' in chart ? chart.movingLines : undefined
   const changed = 'changed' in chart ? chart.changed : null
   const lines = [
-    '请依据以下已排好的结果，用白话解读。不要重排卦。',
-    question ? `原始所问事项：${question}` : '未填写所问事项，请按通用卦义解读。',
-    `起卦方式：${turtleMethodLabels[input.mode]}`,
+    ...(!forAi ? ['请依据以下已排好的结果，用白话解读。不要重排卦。'] : []),
+    question ? `原始所问事项：${question}` : forAi ? '原始所问事项：未提供' : '未填写所问事项，请按通用卦义解读。',
+    ...(!forAi ? [`起卦方式：${turtleMethodLabels[input.mode]}`] : []),
     `本卦：${format(chart.original)}`,
     `本卦卦辞原文：${hexagramText(chart.original.number)?.judgment.original ?? '尚未收录'}`,
     `动爻状态：${moving ? moving.join('、') || '无动爻' : '此法不取动爻'}`,
@@ -147,10 +155,10 @@ export function buildTurtleReadingPrompt(record: TurtleCastingRecord, scene: Rea
   if (suggestion) lines.push(`系统用神建议（未自动确认）：${suggestion.kin}，依据所问对象可归为${suggestion.examples}。`)
   lines.push(useSpirit ? `用户已确认用神：${useSpirit.kin}${selected ? ` · ${selected.position}${selected.flying ? '（伏神）' : ''}` : '（仅确认类别）'}。` : '用户尚未确认用神。')
   if (missing) lines.push(missing)
-  if (needsLine) lines.push('请选择用神爻。')
+  if (needsLine && !forAi) lines.push('请选择用神爻。')
   if (candidates.length) {
     const calendar = castingCalendar(record)
-    if (!calendar) lines.push(missingCastingTime)
+    if (!calendar && !forAi) lines.push(missingCastingTime)
     for (const candidate of candidates) {
       const label = candidate === selected ? '已确认用神爻' : '候选爻'
       lines.push(`${label}：${candidate.position} ${candidate.stemBranch}${candidate.element} ${candidate.kin}${candidate.flying ? '（伏神）' : ''}。`)
@@ -159,10 +167,16 @@ export function buildTurtleReadingPrompt(record: TurtleCastingRecord, scene: Rea
       if (calendar) lines.push(...describeStrength(calendar, candidate))
     }
   }
-  lines.push('月建、日辰作用分别列出。请保留相反依据，勿自行合成分数、自动取用神、定吉凶或应期。')
+  if (!forAi) lines.push('月建、日辰作用分别列出。请保留相反依据，勿自行合成分数、自动取用神、定吉凶或应期。')
   const search = scene === searchScene
   const [topicName, topicCheck] = sceneTopicCheck(scene, topic ?? (search ? defaultSearchTopic(question) : undefined))
-  if (search) {
+  if (forAi) {
+    lines.push(`场景参考：${scene} / ${topicName}`)
+    if (search) {
+      const { safety } = searchSceneReference(question, topicName)
+      if (safety) lines.push(`现实安全提醒：${safety}`)
+    }
+  } else if (search) {
     const { chartNote, safety } = searchSceneReference(question, topicName)
     lines.push(`场景参考：${scene} / ${topicName}`, `已知事实与待核对线索：${topicCheck}`, `卦象提示：${chartNote}`)
     if (safety) lines.push(`现实安全提醒：${safety} 请把这条提醒放在解读之前。`)
@@ -172,8 +186,8 @@ export function buildTurtleReadingPrompt(record: TurtleCastingRecord, scene: Rea
     lines.push(`本卦场景观察：${sceneCheck(chart.original.number, scene) ?? '按实际情况核实'}`)
   }
   const questionCheck = financeQuestionCheck(scene, question)
-  if (questionCheck) lines.push(`原问题核对点：${questionCheck}`)
-  lines.push('由原问题和用户明确补充的信息决定具体讨论事项。场景与解读重点只调整分析角度，用神取类以原问题的对象为依据。仅在用户明确提及工资、年终奖、报销、副业、债务等事项时讨论该事项。')
+  if (questionCheck && !forAi) lines.push(`原问题核对点：${questionCheck}`)
+  if (!forAi) lines.push('由原问题和用户明确补充的信息决定具体讨论事项。场景与解读重点只调整分析角度，用神取类以原问题的对象为依据。仅在用户明确提及工资、年终奖、报销、副业、债务等事项时讨论该事项。')
   if (moving) {
     for (const position of moving) {
       lines.push(`${position}爻辞原文：${movingLineText(chart.original.number, position)?.original ?? '尚未收录'}`)
@@ -182,6 +196,6 @@ export function buildTurtleReadingPrompt(record: TurtleCastingRecord, scene: Rea
   if (changed) {
     lines.push(`变卦：${format(changed)}`, `变卦卦辞原文：${hexagramText(changed.number)?.judgment.original ?? '尚未收录'}`)
   }
-  lines.push('请围绕原问题说明整体处境、主要矛盾和成立条件，保留不确定性。不要编造爻辞或补写缺失原文。若有变卦，请说明翻爻后的变化及其可能性，不把变卦当成确定结局。')
+  if (!forAi) lines.push('请围绕原问题说明整体处境、主要矛盾和成立条件，保留不确定性。不要编造爻辞或补写缺失原文。若有变卦，请说明翻爻后的变化及其可能性，不把变卦当成确定结局。')
   return lines.join('\n')
 }

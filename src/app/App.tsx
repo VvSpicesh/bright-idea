@@ -9,8 +9,10 @@ import { convertTimeDivination, formatDateTimeLocal, generateRandomInputs } from
 import type { DivinationMethod, TimeDivinationValues } from '../features/divination/methods'
 import { LeftHandAnimation, PassResults } from '../components/LeftHandAnimation'
 import { DivinationInterpretation } from '../components/DivinationInterpretation'
+import { ResultReadingTabs, removeSavedAiReading } from '../components/InlineAiInterpretation'
+import { buildAiInterpretationPrompt, buildSmallAiContext } from '../features/ai/aiPrompt'
 import { detectInterpretationDirection, type InterpretationDirection } from '../features/divination/interpretation'
-import { LocalGeminiInterpretation } from '../components/LocalGeminiInterpretation'
+
 import { SixLinesGuide } from '../features/turtle-casting/SixLinesGuide'
 import { TurtleCastingPage } from '../features/turtle-casting/TurtleCastingPage'
 import { DreamPage } from '../features/dream/DreamPage'
@@ -258,7 +260,13 @@ export function App() {
     return <RecordsPage records={recordState.records} turtleRecords={recordState.turtleRecords} dreamRecords={recordState.dreamRecords}
       notice={recordState.error || recordState.message} onReplace={replaceRecords}
       onUpdate={(id, patch) => replaceRecords({ ...recordState, records: updateRecord(recordState.records, id, patch) }, '复盘已保存。')}
-      onClear={() => replaceRecords({ records: [], turtleRecords: [], dreamRecords: [] }, '全部记录已清空。')} onRerun={rerunRecord} onSaveTurtle={saveTurtleHistory} onRuleGuide={(chapter) => openCastingGuide('记录', chapter)} />
+      onClear={() => {
+        if (replaceRecords({ records: [], turtleRecords: [], dreamRecords: [] }, '全部记录已清空。')) {
+          for (const record of recordState.records) removeSavedAiReading('small', record.runId)
+          for (const record of recordState.turtleRecords) removeSavedAiReading('turtle', record.id)
+          for (const record of recordState.dreamRecords) removeSavedAiReading('dream', record.id)
+        }
+      }} onRerun={rerunRecord} onSaveTurtle={saveTurtleHistory} onRuleGuide={(chapter) => openCastingGuide('记录', chapter)} />
   }
 
   const renderCastingPage = () => {
@@ -284,7 +292,7 @@ export function App() {
     if (activeSection === '记录') return null
     if (activeSection === '解梦') return <DreamPage onSave={saveDream} />
     const heading = <div className="page-heading"><h1 className="module-title">小六壬掌诀</h1><a className="text-button compact-button turtle-guide-link" href="#rules" onClick={(event) => { event.preventDefault(); openCastingGuide('小六壬') }}>解说</a></div>
-    return result ? <ResultView heading={heading} result={result} question={question} source={resultSource!} onBack={resetToForm} onRandomize={changeRandomSet} /> : <DivinationForm heading={heading}
+    return result ? <ResultView key={runId} recordKey={runId} heading={heading} result={result} question={question} source={resultSource!} onBack={resetToForm} onRandomize={changeRandomSet} /> : <DivinationForm heading={heading}
       ruleSystem={ruleSystem} setRuleSystem={setRuleSystem} question={question} setQuestion={setQuestion}
       inputs={inputs} errors={errors} retainedInputs={retainedInputs} updateInput={updateInput} onSubmit={startDivination} selectedInput={selectedInput} setSelectedInput={setSelectedInput}
       inputMode={inputMode} setInputMode={switchInputMode} characterInput={characterInput} setCharacterInput={setCharacterInput}
@@ -400,7 +408,7 @@ function CharacterConfirmation({ characterInput, setCharacterInput, characterEnt
   return <div className="character-flow"><label className="field-label" htmlFor="characters">三个汉字</label><input className="text-input" id="characters" value={characterInput} onChange={(event) => { setCharacterInput(event.target.value); onEntriesChange(null) }} placeholder="例如：发展顺" aria-invalid={Boolean(characterError)} />{characterError && <p className="error-text">{characterError}</p>}<button className="secondary-button confirm-button" type="button" onClick={onConfirm}>转换并确认笔画</button>{characterEntries && <><p className="data-note">请确认繁体字和笔画后起课。数据口径：康熙笔画，{STROKE_DATA_VERSION}。</p><div className="character-list">{characterEntries.map((entry, index) => <div className="character-row" key={entry.original + index}><div><strong>{entry.original}</strong><span>原字</span></div><label>繁体字<input className="compact-input" value={entry.traditional} onChange={(event) => updateEntry(index, 'traditional', event.target.value)} /></label><span>数据笔画：{entry.dataStrokeCount ?? '未找到'}</span><label>最终笔画<input className="compact-input" inputMode="numeric" value={entry.manualStrokeCount ?? entry.finalStrokeCount ?? ''} onChange={(event) => updateEntry(index, 'manualStrokeCount', event.target.value)} placeholder="手工填写" /></label></div>)}</div><p className="data-note">来源：{STROKE_DATA_SOURCE} · {STROKE_DATA_VERSION}</p><button className="primary-button" type="button" onClick={onSubmit} disabled={!canSubmit}>确认并开始起课</button></>}</div>
 }
 
-function ResultView({ heading, result, question, source, onBack, onRandomize }: { heading: ReactNode; result: DivinationResult; question: string; source: ResultSource; onBack: () => void; onRandomize: () => void }) {
+function ResultView({ recordKey, heading, result, question, source, onBack, onRandomize }: { recordKey: string; heading: ReactNode; result: DivinationResult; question: string; source: ResultSource; onBack: () => void; onRandomize: () => void }) {
   const [direction, setDirection] = useState<InterpretationDirection>(() => detectInterpretationDirection(question))
   const passes = [result.first, result.second, result.third] as const
   const resultIdentityRef = useRef(result)
@@ -423,13 +431,22 @@ function ResultView({ heading, result, question, source, onBack, onRandomize }: 
   const sourceDetails = source.method === 'time'
     ? `公历时间：${source.values.solarText}；农历日期：${source.values.lunarText}；时辰：${source.values.shichenName}；原始数字：${result.inputs.join('、')}`
     : undefined
-  return <section className="result-panel" aria-labelledby="result-title">
+  const aiContext = {
+    question,
+    interpretationDirection: direction,
+    systemName: result.ruleSystemId === 'classic-six' ? '六宫小六壬' : '九宫小六壬（荀爽体系）',
+    inputMethod,
+    originalInput,
+    sourceDetails,
+    passes,
+  }
+  return <section className="result-panel small-result" aria-labelledby="result-title">
     {heading}
+    <div className="result-header"><div><p className="eyebrow">起课结果</p><h2 id="result-title">{question || '未填写事项'}</h2><p className="result-summary">{result.ruleSystemId === 'classic-six' ? '六宫' : '九宫'} · {inputMethod} · {result.inputs.join('、')}</p></div><div className="result-actions"><button className="secondary-button" type="button" onClick={onBack}>重新起课</button>{source.method === 'random' && <button className="text-button compact-button" type="button" onClick={onRandomize}>换一组</button>}</div></div>
     <div className="result-layout">
       <div className="result-left">
         <div className="result-left-top">
           <div className="result-course-info">
-            <div className="result-header"><div><p className="eyebrow">起课结果</p><h2 id="result-title">{question || '未填写事项'}</h2><p className="result-summary">{result.ruleSystemId === 'classic-six' ? '六宫' : '九宫'} · {inputMethod} · {result.inputs.join('、')}</p></div><div className="result-actions"><button className="secondary-button" type="button" onClick={onBack}>重新起课</button>{source.method === 'random' && <button className="text-button compact-button" type="button" onClick={onRandomize}>换一组</button>}</div></div>
             <p className="result-meta">{result.ruleSystemId === 'classic-six' ? '六宫小六壬' : '九宫小六壬（荀爽体系）'} · 规则版本 {result.ruleVersion}</p>
             {source.method === 'character' ? <><p className="source-line">原始三字：{source.entries.map((entry) => entry.original).join('')}<br />转换后的繁体三字：{source.entries.map((entry) => entry.traditional).join('')}</p><div className="character-result">{source.entries.map((entry) => <span key={entry.original}>{entry.original} → {entry.traditional}：数据 {entry.dataStrokeCount ?? '未找到'}，最终 {entry.finalStrokeCount}</span>)}</div><p className="data-note">笔画来源：{STROKE_DATA_SOURCE} · {STROKE_DATA_VERSION}</p></> : source.method === 'time' ? <p className="source-line">公历时间：{source.values.solarText}<br />农历日期：{source.values.lunarText} · 时辰：{source.values.shichenName}<br />原始数字：{result.inputs.join('、')}</p> : source.method === 'random' ? <p className="source-line">随机三数：{result.inputs.join('、')}</p> : <p className="source-line">原始数字：{result.inputs.join('、')}</p>}
           </div>
@@ -440,17 +457,12 @@ function ResultView({ heading, result, question, source, onBack, onRandomize }: 
       <div className="revealed-result">
         <div className={animationComplete ? 'result-right-top' : 'result-right-top is-animation-pending'} aria-hidden={!animationComplete}>
           <div className="passes">{passes.map((palace, index) => <article className="pass-card" key={labels[index]}><p className="pass-label">{labels[index]}</p><h3>{palace.name}</h3><p>{palace.element} · {palace.direction || '方位未设定'}</p><p className="keywords">{['观察基础条件', '观察推进变化', '观察收尾条件'][index]}</p></article>)}</div>
-          <DivinationInterpretation passes={passes} direction={direction} question={question} ruleSystemId={result.ruleSystemId} method={source.method} onDirectionChange={setDirection} />
         </div>
-        <LocalGeminiInterpretation pending={!animationComplete} context={{
-          question,
-          interpretationDirection: direction,
-          systemName: result.ruleSystemId === 'classic-six' ? '六宫小六壬' : '九宫小六壬（荀爽体系）',
-          inputMethod,
-          originalInput,
-          sourceDetails,
-          passes,
-        }} />
+        <ResultReadingTabs task="small" context={buildSmallAiContext(aiContext)}
+          copyPrompt={buildAiInterpretationPrompt(aiContext, question)} ready={animationComplete} recordKey={recordKey}>
+          {animationComplete && <DivinationInterpretation passes={passes} direction={direction} question={question} ruleSystemId={result.ruleSystemId} method={source.method} onDirectionChange={setDirection} />}
+
+        </ResultReadingTabs>
       </div>
     </div>
   </section>

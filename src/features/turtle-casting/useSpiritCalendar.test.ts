@@ -3,7 +3,7 @@ import { castHexagram, type TurtleCastingHistoryEntry } from './casting'
 import { buildNaJia, describeFlyingSpirit, findUseSpiritOptions, resolveUseSpirit } from './naJia'
 import { castingCalendar, describeStrength } from './useSpiritCalendar'
 import { isTurtleCastingHistoryEntry } from '../history/turtleHistory'
-import { buildTurtleReadingPrompt } from './turtleReading'
+import { buildTurtleAiContext, buildTurtleReadingPrompt } from './turtleReading'
 
 const values = [8, 8, 7, 7, 7, 7] as const
 const chart = castHexagram(values)
@@ -63,5 +63,11 @@ describe('用神伏神和月日作用', () => {
     expect(prompt).toContain('已确认用神爻：初爻 甲子水 子孙（伏神）')
     expect(prompt).toContain('缺少起卦时间，无法计算旺衰')
     expect(prompt).toContain('飞神土克伏神水')
+    const ai = buildTurtleAiContext(record, '通用')
+    expect(ai).not.toMatch(/月建|日辰|旺衰/)
+    expect(ai).toContain('飞神土克伏神水')
+    const datedAi = buildTurtleAiContext({ ...record, ...date }, '通用')
+    expect(datedAi).toMatch(/月建 [^\n]+ · /)
+    expect(datedAi).toMatch(/日辰 [^\n]+ · /)
   })
 })

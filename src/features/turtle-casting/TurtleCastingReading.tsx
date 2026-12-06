@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useLayoutEffect, useState } from 'react'
+import { ResultReadingTabs } from '../../components/InlineAiInterpretation'
 import { fullHexagramName, hexagramCatalog, positions, type TurtleCastingRecord } from './casting'
 import { YaoDiagram } from './YaoDiagram'
 import {
-  buildTurtleReadingPrompt, hexagramDetail, hexagramText, lineDetail, movingLineText,
+  buildTurtleAiContext, buildTurtleReadingPrompt, hexagramDetail, hexagramText, lineDetail, movingLineText,
   defaultSearchTopic, financeQuestionCheck, readingScenes, sceneCheck, sceneTopicCheck, sceneTopicOptions,
   searchScene, searchSceneReference, zhouyiSource, type ReadingScene,
 } from './turtleReading'
@@ -70,8 +70,9 @@ function revealMovingTitle(title: HTMLElement) {
   title.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
 }
 
-export default function TurtleCastingReading({ record, movingId, jump, useSpiritPanel }: {
-  record: TurtleCastingRecord
+export default function TurtleCastingReading({ record, movingId, jump, useSpiritPanel, history }: {
+  record: TurtleCastingRecord & { id?: string }
+  history?: boolean
   movingId: string
   jump?: { position: (typeof positions)[number] }
   useSpiritPanel?: import('react').ReactNode
@@ -92,12 +93,6 @@ export default function TurtleCastingReading({ record, movingId, jump, useSpirit
       title.classList.remove('turtle-moving-target')
     }
   }, [jump, movingId])
-  const [copyFeedback, setCopyFeedback] = useState<{ success: boolean }>()
-  useEffect(() => {
-    if (!copyFeedback?.success) return
-    const timer = window.setTimeout(() => setCopyFeedback(undefined), 1500)
-    return () => window.clearTimeout(timer)
-  }, [copyFeedback])
   const [scene, setScene] = useState<ReadingScene>('通用')
   const [topic, setTopic] = useState<string>()
   const isSearch = scene === searchScene
@@ -109,7 +104,6 @@ export default function TurtleCastingReading({ record, movingId, jump, useSpirit
   function changeScene(next: ReadingScene, nextTopic?: string) {
     setScene(next)
     setTopic(nextTopic)
-    setCopyFeedback(undefined)
   }
   const { chart } = record
   const movingChart = 'movingLines' in chart ? chart : undefined
@@ -117,33 +111,14 @@ export default function TurtleCastingReading({ record, movingId, jump, useSpirit
   const moving = movingChart?.lines.filter((line) => line.moving) ?? []
   const original = chart.original
 
-  async function copyPrompt() {
-    const text = prompt()
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopyFeedback({ success: true })
-    } catch {
-      setCopyFeedback({ success: false })
-    }
-  }
-
   return <section className="result-panel turtle-reading" aria-labelledby="turtle-reading-title">
-    <div className="turtle-reading-toolbar">
-      <h3 id="turtle-reading-title">本卦解读</h3>
-      <button className="secondary-button turtle-reading-copy" type="button" onClick={() => void copyPrompt()}>复制解读提示词</button>
-    </div>
-    {copyFeedback?.success && createPortal(
-      <p className="turtle-copy-toast" role="status">解读提示词已复制</p>,
-      document.body,
-    )}
-    {copyFeedback && !copyFeedback.success && <div className="turtle-copy-feedback">
-      <p role="status">自动复制失败，请手动复制提示词</p>
-      <textarea className="compact-input" aria-label="可手动复制的提示词" readOnly value={prompt()} onFocus={(event) => event.currentTarget.select()} />
-      <button className="secondary-button" type="button" onClick={() => setCopyFeedback(undefined)}>关闭</button>
-    </div>}
-    <div className="turtle-reading-body" role="region" aria-label="解读正文" tabIndex={0}>
+    <ResultReadingTabs task="turtle" context={buildTurtleAiContext(record, scene, topicName)} copyPrompt={prompt()}
+      titleId="turtle-reading-title" recordKey={record.id} history={history} bodyClass="turtle-reading-body" showAnalysis={jump}
+      summary={<div className="turtle-reading-summary">
+        <FeaturedText text={hexagramText(original.number)?.judgment} label="卦辞原文" />
+      </div>}>
+    <div role="region" aria-label="解读正文">
     <section className="turtle-reading-block">
-    <FeaturedText text={hexagramText(original.number)?.judgment} label="卦辞原文" />
     {record.question && <p>原问题 · {record.question}</p>}
     <fieldset className="turtle-method turtle-reading-scenes">
       <legend>场景参考</legend>
@@ -168,6 +143,7 @@ export default function TurtleCastingReading({ record, movingId, jump, useSpirit
     </div>
     </section>
     {useSpiritPanel}
+
     {changed && <section className="turtle-reading-block">
       <h3>动爻解读</h3>
       <ol className="turtle-moving-reading">{moving.map((line) => {
@@ -202,5 +178,6 @@ export default function TurtleCastingReading({ record, movingId, jump, useSpirit
       <HexagramReading hexagram={original} />
     </section>
     </div>
+    </ResultReadingTabs>
   </section>
 }

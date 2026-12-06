@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "preview": "vite preview",
+    "build:private": "tsc -b && vite build --mode private",
+    "start:private": "node server/private.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "typecheck": "tsc -b --pretty false",

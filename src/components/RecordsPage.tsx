@@ -2,6 +2,8 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { DreamPage } from '../features/dream/DreamPage'
 import type { DreamRecord } from '../features/dream/dreamReading'
 import { exportRecordsJson, importRecordBackup, mergeHistory } from '../features/history/backup'
+import { ResultReadingTabs, removeSavedAiReading } from './InlineAiInterpretation'
+import { buildAiInterpretationPrompt, buildSmallAiContext } from '../features/ai/aiPrompt'
 import { emptyRecordFilters, filterRecords, methodLabels } from '../features/history/records'
 import { verificationStatuses, type DivinationRecord, type HistoryRecords, type VerificationStatus } from '../features/history/types'
 
@@ -83,7 +85,13 @@ export function RecordsPage({ records, turtleRecords, dreamRecords, notice, onRe
     })
   }
   const [selection, setSelection] = useState<{ id: string; kind: HistoryItem['kind']; edit?: boolean } | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
+  const toggleScroll = useRef<number | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (toggleScroll.current !== undefined && listRef.current) listRef.current.scrollTop = toggleScroll.current
+    toggleScroll.current = undefined
+  }, [filtersOpen])
   const scrollPosition = useRef(0)
   useLayoutEffect(() => {
     if (!selection && listRef.current) listRef.current.scrollTop = scrollPosition.current
@@ -100,7 +108,11 @@ export function RecordsPage({ records, turtleRecords, dreamRecords, notice, onRe
       records: kind === 'small' ? records.filter((item) => item.id !== id) : records,
       turtleRecords: kind === 'turtle' ? turtleRecords.filter((item) => item.id !== id) : turtleRecords,
       dreamRecords: kind === 'dream' ? dreamRecords.filter((item) => item.id !== id) : dreamRecords,
-    }, '记录已删除。') && selection?.id === id && selection.kind === kind) setSelection(null)
+    }, '记录已删除。')) {
+      const aiKey = kind === 'small' ? records.find((record) => record.id === id)?.runId : id
+      if (aiKey) removeSavedAiReading(kind, aiKey)
+      if (selection?.id === id && selection.kind === kind) setSelection(null)
+    }
   }
   const [message, setMessage] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -148,7 +160,7 @@ export function RecordsPage({ records, turtleRecords, dreamRecords, notice, onRe
 
   const closeDetail = () => setSelection(null)
   if (selectedTurtle) return <RecordDetailShell title="龟壳摇卦" onBack={closeDetail} onDelete={() => removeRecord('turtle', selectedTurtle.id)}>
-    <TurtleCastingResult record={selectedTurtle} onRuleGuide={onRuleGuide}
+    <TurtleCastingResult history record={selectedTurtle} onRuleGuide={onRuleGuide}
       editUseSpirit={selection?.edit} onUseSpirit={(useSpirit) => onSaveTurtle({ ...selectedTurtle, useSpirit })} />
   </RecordDetailShell>
 
@@ -163,8 +175,19 @@ export function RecordsPage({ records, turtleRecords, dreamRecords, notice, onRe
   </RecordDetailShell>
 
   return <section className="content-panel records-page" aria-labelledby="records-title">
+    <header className="record-list-header">
     <div className="page-heading"><div><p className="eyebrow">本机数据</p><h2 id="records-title">记录</h2></div><span>{total} 条</span></div>
     {(message || notice) && <p className="page-notice" role="status">{message || notice}</p>}
+    <button type="button" className="record-fold-toggle" aria-expanded={filtersOpen} aria-controls="record-filter-fields" onClick={() => {
+      toggleScroll.current = listRef.current?.scrollTop
+      setFiltersOpen(!filtersOpen)
+    }}>筛选 <span>{[
+      types.length !== typeIds.length && `类型 ${types.length} 项`,
+      keyword.trim() && `关键词：${keyword.trim()}`,
+      methods && `方式 ${methods.length} 项`,
+      review && `复盘 ${review.length} 项`,
+    ].filter(Boolean).join(' · ') || '全部记录'}</span></button>
+    <div id="record-filter-fields" className="record-filter-fields" hidden={!filtersOpen}>
     <div className="record-tools record-filter-top">
       <fieldset className="record-type-options" aria-label="记录类型">
         <legend className="record-filter-heading"><span className="record-heading-line">记录类型 <AllCheckbox label="全选记录类型" ids={typeIds} selected={types} toggle={() => changeTypes(types.length === typeIds.length ? [] : typeIds)} /></span></legend>
@@ -180,13 +203,15 @@ export function RecordsPage({ records, turtleRecords, dreamRecords, notice, onRe
           <div className="record-check-options">{options.map(({ id, name }) => <label key={id}><input type="checkbox" checked={chosenMethods.includes(id)} onChange={() => toggleMethods([id])} />{name}</label>)}</div>
         </fieldset>)}</div>
       </fieldset>}
-    <div className="record-filter-bottom">
-      {small && <fieldset className="record-review-options" aria-label="复盘状态">
+    {small && <div className="record-filter-bottom">
+      <fieldset className="record-review-options" aria-label="复盘状态">
         <legend className="record-filter-heading"><span className="record-heading-line">复盘状态 <AllCheckbox label="全选复盘状态" ids={verificationStatuses} selected={chosenReview} toggle={() => toggleReview(verificationStatuses)} /></span></legend>
         <div className="record-check-options">
         {verificationStatuses.map((status) => <label key={status}><input type="checkbox" checked={chosenReview.includes(status)} onChange={() => toggleReview([status])} />{status === '未验证' ? '未复盘' : status}</label>)}</div>
-      </fieldset>}
-    <div className="record-backup-actions">
+      </fieldset>
+    </div>}
+    </div>
+    <div className="record-actions-bar record-backup-actions">
       <button type="button" className="secondary-button" onClick={exportAll} disabled={!total}>导出全部</button>
       <button type="button" className="secondary-button" onClick={() => inputRef.current?.click()}>导入备份</button>
       <input ref={inputRef} className="visually-hidden" type="file" accept="application/json,.json" aria-label="选择记录备份文件" onChange={(event) => void importFile(event.target.files?.[0])} />
@@ -194,7 +219,7 @@ export function RecordsPage({ records, turtleRecords, dreamRecords, notice, onRe
         if (window.confirm('第一次确认：要清空全部本地记录吗？') && window.confirm('第二次确认：清空后无法恢复，仍要继续吗？')) onClear()
       }}>清空全部</button>
     </div>
-    </div>
+    </header>
     {!total ? <div className="empty-state"><h3>还没有起课记录</h3><p>起课和成功解读的梦境会自动保存。</p></div>
       : !filtered.length ? <div className="empty-state"><h3>没有符合条件的记录</h3><p>调整关键词或筛选条件后再试。</p></div>
         : <div className="record-list" ref={listRef}>{filtered.map((item) => {
@@ -242,7 +267,14 @@ function RecordDetail({ record, notice, onUpdate, onRerun, edit }: {
   onUpdate: RecordsPagePropsUpdate
   onRerun: () => void
 }) {
-  return <section className="record-detail">
+  const promptContext = {
+    question: record.question, systemName: record.systemName, inputMethod: methodLabels[record.method],
+    originalInput: record.originalInput, passes: record.passes, interpretationDirection: record.direction,
+    sourceDetails: record.time && `公历时间：${record.time.solarText}；农历日期：${record.time.lunarText}；时辰：${record.time.shichenName}；原始数字：${record.inputs.join('、')}`,
+  }
+  return <section className="record-detail record-detail-reading">
+    <ResultReadingTabs key={record.runId} task="small" context={buildSmallAiContext(promptContext)}
+      copyPrompt={buildAiInterpretationPrompt(promptContext, record.question)} recordKey={record.runId} history>
     {notice && <p className="page-notice" role="status">{notice}</p>}
     <dl className="record-metadata"><div><dt>起课时间</dt><dd>{new Date(record.createdAt).toLocaleString()}</dd></div><div><dt>体系</dt><dd>{record.systemName}</dd></div><div><dt>起课方式</dt><dd>{methodLabels[record.method]}</dd></div><div><dt>规则版本</dt><dd>{record.ruleVersion}</dd></div><div><dt>原始输入</dt><dd>{record.originalInput || '未填写'}</dd></div><div><dt>最终取数</dt><dd>{record.inputs.join('、')}</dd></div><div><dt>解读分类</dt><dd>{record.direction} · {record.intent}</dd></div><div><dt>最后修改</dt><dd>{new Date(record.updatedAt).toLocaleString()}</dd></div></dl>
     {record.characters && <section className="snapshot-section"><h3>文字输入</h3>{record.characters.map((entry, index) => <p key={`${entry.original}-${index}`}>{entry.original} → {entry.traditional}：数据笔画 {entry.dataStrokeCount ?? '未找到'}，最终笔画 {entry.finalStrokeCount ?? '未设定'}{entry.manualStrokeCount ? `（手工修正 ${entry.manualStrokeCount}）` : ''}</p>)}</section>}
@@ -251,6 +283,7 @@ function RecordDetail({ record, notice, onUpdate, onRerun, edit }: {
     <section className="snapshot-section"><h3>当时的解读</h3><h4>一句话结论</h4><p>{record.interpretation.summary}</p><h4>发展过程</h4>{record.interpretation.passReadings.map((text) => <p key={text}>{text}</p>)}<h4>关键转折</h4>{record.interpretation.turningPoints.map((text) => <p key={text}>{text}</p>)}<h4>行动建议</h4><p>{record.interpretation.advice}</p><h4>判断依据</h4><ul>{record.interpretation.evidence.map((text) => <li key={text}>{text}</li>)}</ul></section>
     <section className="snapshot-section review-form"><h3>结果复盘</h3><label>验证状态<select autoFocus={edit} value={record.verificationStatus} onChange={(event) => onUpdate(record.id, { verificationStatus: event.target.value as VerificationStatus, actualResult: record.actualResult, reviewNotes: record.reviewNotes })}>{verificationStatuses.map((status) => <option key={status}>{status}</option>)}</select></label><label>实际结果<textarea value={record.actualResult} onChange={(event) => onUpdate(record.id, { verificationStatus: record.verificationStatus, actualResult: event.target.value, reviewNotes: record.reviewNotes })} /></label><label>复盘备注<textarea value={record.reviewNotes} onChange={(event) => onUpdate(record.id, { verificationStatus: record.verificationStatus, actualResult: record.actualResult, reviewNotes: event.target.value })} /></label></section>
     <div className="detail-actions"><button type="button" className="primary-button" onClick={onRerun}>按当前规则重新起课</button></div>
+    </ResultReadingTabs>
   </section>
 }
 

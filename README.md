@@ -13,6 +13,27 @@ npm install
 npm run dev
 ```
 
-AI 功能当前仅生成提示词并复制或跳转外部 AI 网站，不在应用内直连 API，也不需要 API Key。
+开发模式通过 Vite 代理连接本机 Ollama。GitHub Pages 公开版未配置 AI 地址时显示「当前未连接 AI 服务」，仍可复制提示词。
+
+## Windows 手机自用 AI 版
+
+电脑先登录 Tailscale，保持开机，并启动本机 Ollama。首次使用该模型时运行 `ollama pull qwen3.5:4b`。在项目目录打开 PowerShell：
+
+```powershell
+npm.cmd ci
+npm.cmd run build:private
+npm.cmd run start:private
+```
+
+保持此窗口运行。另开 PowerShell 执行以下命令。首次运行若出现提示，按 Tailscale 提示开启 tailnet HTTPS：
+
+```powershell
+tailscale serve --bg http://127.0.0.1:4175
+tailscale serve status
+```
+
+手机连同一个 tailnet 后打开 `tailscale serve status` 显示的 HTTPS 根地址，例如 `https://电脑名.tailnet名.ts.net/`。关闭手机 Wi-Fi，用移动数据测试三个 AI 解读入口；断开 Tailscale 后在新标签重新打开地址，确认无法连接。已打开的页面可能仍留在浏览器内存中。服务仅监听回环地址，私有版 PWA 不缓存可离线打开的入口页。需要限制到自己的设备时，在 Tailscale 的访问规则中限制对应设备和端口。
+
+私人版构建输出到 `dist-private/`。退出 Node 窗口后本地服务停止；如需取消 Serve 转发，运行 `tailscale serve --https=443 off`。
 
 部署由 `.github/workflows/deploy-pages.yml` 在 `main` 分支 push 后自动发布到 GitHub Pages。

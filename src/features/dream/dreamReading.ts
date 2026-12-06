@@ -1,4 +1,5 @@
 import { normalizeImageQuery } from './traditionalImageSearch'
+import { dreamPromptInstructions } from './dreamPromptInstructions'
 import type { generateDreamReading } from './generateDreamReading'
 
 export interface DreamDraft {
@@ -107,14 +108,9 @@ export function analyzeDream({ dream, feeling }: DreamDraft) {
 }
 
 export function buildDreamPrompt(draft: DreamDraft) {
-  const { images, events, thread } = analyzeDream(draft)
-  return [
-    '请按「关键情节 → 情绪变化 → 整体解读」分析这场梦，结合完整上下文，不逐条套梦书。',
-    '梦境原文：', draft.dream,
-    `醒来后的感受（用户选填）：${draft.feeling.trim() ? draft.feeling : '未提供'}`,
-    `本地词库命中：${images.length ? images.map(({ image, term }) => `${image.name}（原文：${term}）：${image.hint} ${image.context}`).join('\n') : '无命中，仍请依据原文解读。'}`,
-    events.length ? `可对照的情节顺序：${events.join(' → ')}。` : '请从原文整理关键情节。 ',
-    thread ? `请探索这条可能的情绪线：${thread}。区分原文与推测，收到用户补充后修正理解。` : '请区分梦里明确写出的感受与推测；若信息不足，请询问用户并据补充修正。',
-    '整体解读给出多种可能，说明每种读法所依据的情节。不要作吉凶预言或心理诊断。',
-  ].join('\n')
+  return [dreamPromptInstructions, buildDreamAiContext(draft)].join('\n\n')
+}
+
+export function buildDreamAiContext(draft: DreamDraft) {
+  return `梦境原文：\n${draft.dream}\n\n用户已选感受：\n${draft.feeling.trim() || '未提供'}`
 }

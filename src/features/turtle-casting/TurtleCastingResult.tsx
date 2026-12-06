@@ -9,7 +9,7 @@ const TurtleCastingReading = lazy(() => import('./TurtleCastingReading'))
 
 export type TurtleRuleChapter = 'chart-rules' | 'yongshen'
 
-export function TurtleCastingResult({ record, onBack, onReset, editUseSpirit, onUseSpirit, onRuleGuide, backLabel = '返回起卦' }: { record: TurtleCastingRecord; onBack?: () => void; onReset?: () => void; editUseSpirit?: boolean; onUseSpirit?: (choice: UseSpiritChoice) => void; onRuleGuide?: (chapter: TurtleRuleChapter) => void; backLabel?: string }) {
+export function TurtleCastingResult({ record, onBack, onReset, editUseSpirit, onUseSpirit, onRuleGuide, history, backLabel = '返回起卦' }: { record: TurtleCastingRecord & { id?: string }; history?: boolean; onBack?: () => void; onReset?: () => void; editUseSpirit?: boolean; onUseSpirit?: (choice: UseSpiritChoice) => void; onRuleGuide?: (chapter: TurtleRuleChapter) => void; backLabel?: string }) {
   const movingId = useId()
   const [jump, setJump] = useState<{ position: (typeof positions)[number] }>()
   const { chart } = record
@@ -51,7 +51,7 @@ export function TurtleCastingResult({ record, onBack, onReset, editUseSpirit, on
     </div>}
     </div>
     <Suspense fallback={<p className="result-panel turtle-reading-loading" role="status">正在加载详细解读…</p>}>
-      <TurtleCastingReading key={`${record.castAt}:${record.question}:${chart.original.number}:${movingChart?.movingLines.join(',') ?? 'rapid'}`} record={record} movingId={movingId} jump={jump} useSpiritPanel={<UseSpirit autoFocus={editUseSpirit} record={record} layout={layout} onConfirm={onUseSpirit} onGuide={onRuleGuide && (() => onRuleGuide('yongshen'))} />} />
+      <TurtleCastingReading key={`${record.castAt}:${record.question}:${chart.original.number}:${movingChart?.movingLines.join(',') ?? 'rapid'}`} record={record} history={history} movingId={movingId} jump={jump} useSpiritPanel={<UseSpirit autoFocus={editUseSpirit} record={record} layout={layout} onConfirm={onUseSpirit} onGuide={onRuleGuide && (() => onRuleGuide('yongshen'))} />} />
     </Suspense>
   </section>
 }

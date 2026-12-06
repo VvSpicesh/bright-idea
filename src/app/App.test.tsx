@@ -140,7 +140,7 @@ describe('三数起课应用流程', () => {
     fireEvent.click(screen.getByRole('button', { name: '跳过动画' }))
     expect(screen.getAllByRole('heading', { name: '大安' })).toHaveLength(3)
     expect(screen.getByRole('heading', { name: '一句话解读' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'AI辅助解读' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'AI 解读' })).toBeInTheDocument()
     expect(screen.queryByText('查看详细解读')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '发展过程' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '关键转折' })).toBeInTheDocument()
